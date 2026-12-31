@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { ENGINE_VERSION, initialState, replay, step } from "../engine.js";
+import { ENGINE_VERSION, RELEASE_DATE, initialState, replay, step } from "../engine.js";
 import { STORY_VERSION } from "../world.js";
 import { COMMAND_JSON_SCHEMA } from "../schema.js";
 import { parseRegole } from "../parsers/regole.js";
@@ -29,7 +29,8 @@ test("SR-042 published schema, versions and changelogs are aligned with the code
   const versions = JSON.parse(read("versions.json")) as { codice: string; storia: string };
   assert.equal(versions.codice, ENGINE_VERSION); assert.equal(versions.storia, STORY_VERSION);
   assert.equal((JSON.parse(read("package.json")) as { version: string }).version, ENGINE_VERSION);
-  assert.equal(/^## \[([\d.]+)\]/m.exec(read("CHANGELOG-CODICE.md"))?.[1], ENGINE_VERSION);
+  const latest = /^## \[([\d.]+)\] — (\S+)/m.exec(read("CHANGELOG-CODICE.md"));
+  assert.equal(latest?.[1], ENGINE_VERSION); assert.equal(latest?.[2], RELEASE_DATE);
   assert.equal(/^## \[storia ([\d.]+)\]/m.exec(read("CHANGELOG-STORIA.md"))?.[1], STORY_VERSION);
 });
 test("SR-043 every requirement in SPEC.md has a test and every test has a requirement", () => {

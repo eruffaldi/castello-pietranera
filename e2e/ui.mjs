@@ -64,10 +64,10 @@ async function check(name, body) {
   catch (e) { failed++; console.log(`not ok - ${name}\n  ${e.message}`); }
 }
 
-await check("UI-001 start screen shows banner, author and engine choice, and remembers the choice", async () => {
+await check("UI-001 start screen shows banner, author, version, date and engine choice, and remembers the choice", async () => {
   const page = await open({ claude: "ok" });
   assert.ok(await page.locator("#intro img").evaluate(i => i.complete && i.naturalWidth > 0));
-  assert.match(await page.innerText("#intro"), /di Emanuele Ruffaldi/);
+  assert.match(await page.innerText("#intro"), /di Emanuele Ruffaldi\s+Versione \d+\.\d+\.\d+, \d+ \p{L}+ \d{4}/u);
   assert.ok(await page.isChecked("[name=motore][value=claude]"));
   await page.check("[name=motore][value=regole]"); await start(page);
   assert.ok(await page.isHidden("#intro"));

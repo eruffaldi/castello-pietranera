@@ -3,7 +3,7 @@ import PROMPT from "../../prompt/nlu-prompt.md";
 import PROMPT_LOCALE from "../../prompt/nlu-local.md";
 import CHANGELOG_STORIA from "../../CHANGELOG-STORIA.md";
 import CHANGELOG_CODICE from "../../CHANGELOG-CODICE.md";
-import { ENGINE_VERSION, initialState, replay, step, validate } from "../engine.js";
+import { ENGINE_VERSION, RELEASE_DATE, initialState, replay, step, validate } from "../engine.js";
 import { parseWithCascade, type Attempt, type LlmCall, type Tier } from "../nlu.js";
 import { claudeAiLlm, FATAL_CODES, type SampleFn } from "../parsers/claudeai.js";
 import { ROOMS, STORY_VERSION } from "../world.js";
@@ -413,7 +413,9 @@ save = "save" in ripresa ? ripresa.save : fresh();
 save.meta ??= save.log.map(() => null);
 if (save.salvata) $("autosave").textContent = `Salvata in automatico: ${quando(save.salvata)}.`;
 render();
-$("ver").textContent = `codice ${ENGINE_VERSION} — storia ${STORY_VERSION}`;
+const rilascio = new Date(`${RELEASE_DATE}T12:00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
+$("versione").textContent = `Versione ${ENGINE_VERSION}, ${rilascio}`;
+$("ver").textContent = `Codice ${ENGINE_VERSION}, storia ${STORY_VERSION}, ${rilascio}`;
 
 // ---- Changelog nel Menu: gli stessi file del repo, resi come testo (mai come HTML) ----
 function rendiChangelog(md: string, titolo: string): Node[] {

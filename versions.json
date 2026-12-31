@@ -1,5 +1,5 @@
 {
-  "codice": "0.15.0",
+  "codice": "0.15.1",
   "storia": "1.3.0",
   "nota": "Due flussi indipendenti: `codice` per engine, parser e app; `storia` per mondo, testi e finali. Il pacchetto porta entrambi nel nome."
 }

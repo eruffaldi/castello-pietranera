@@ -122,7 +122,7 @@ Verified by `npm test`. The test carries the same ID as the requirement.
 | SR-039 | Reasoning is turned off on local models that have it | UR-005, UR-008 |
 | SR-040 | After an ending, further commands change nothing | UR-002 |
 | SR-041 | The epilogue depends on whether the player understood the pact | UR-002 |
-| SR-042 | Published schema, versions and changelogs match the code | UR-002, UR-010 |
+| SR-042 | Published schema, versions, release date and changelogs match the code | UR-002, UR-010 |
 | SR-043 | Every requirement has a test, every test a requirement, every user requirement a trace | UR-002 |
 | SR-044 | Local models get short instructions and a minimal reply, mapped to the `Command` contract | UR-005, UR-009 |
 | SR-045 | A slow interpreter is stopped at a time limit or on request | UR-005, UR-009 |
@@ -136,7 +136,7 @@ Verified in Chromium by `npm run test:e2e`, with stand-ins for Claude and for th
 
 | ID | Requirement | Traces to |
 |---|---|---|
-| UI-001 | The start screen shows banner, author and engine choice, and remembers the choice | UR-005, UR-010 |
+| UI-001 | The start screen shows banner, author, version, release date and engine choice, and remembers the choice | UR-005, UR-010 |
 | UI-002 | Engines the host cannot run are disabled, with a link to the version that has them | UR-004, UR-005 |
 | UI-003 | If the chosen engine is missing or denied, the rules play the turn | UR-004 |
 | UI-004 | Exits in the last scene are links that move without an interpreter | UR-007, UR-009 |
