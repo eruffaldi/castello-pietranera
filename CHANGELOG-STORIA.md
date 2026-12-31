@@ -2,6 +2,12 @@
 Mondo, testi, enigmi, finali. Versionamento indipendente dal codice: MINOR per contenuti nuovi,
 PATCH per ritocchi ai testi, MAJOR se cambia l'impianto narrativo.
 
+## [storia 1.3.0] — con codice 0.15.0
+### Aggiunto
+- Settimo finale, **tuffo**: buttarsi nell'acqua nera del fossato. Una morte educata e mai chiarita. Con il sigillo in tasca
+  il biglietto cambia di poco, il castello di più.
+- Avvicinarsi all'acqua senza tuffarsi: ci si affaccia e basta.
+
 ## [storia 1.2.0] — con codice 0.8.0
 ### Aggiunto
 - La **fucina**, a nord delle stalle: incudine, carboni spenti e la leva di ferro.

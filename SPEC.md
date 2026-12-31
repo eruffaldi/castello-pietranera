@@ -52,9 +52,10 @@ and the epilogue of the first two endings changes.
 | `sigillo` | Place the seal on the sarcophagus |
 | `spezzato` | Throw the seal into the moat, or break it on the altar or the anvil |
 | `liberato` | Force the sarcophagus with the lever while carrying the seal |
-| `imprigionato` | Force it without the seal. The only death, announced by the writing in the forge |
+| `imprigionato` | Force it without the seal. A death, announced by the writing in the forge |
 | `fuga` | Leave by the bridge carrying the seal |
 | `abbandono` | Leave by the bridge without it |
+| `tuffo` | Dive into the moat (`MOVE` towards the water, `DOWN`). A light-hearted, unexplained death |
 
 ## 5. User requirements
 
@@ -65,7 +66,7 @@ and the epilogue of the first two endings changes.
 | UR-003 | A game can be saved and resumed at any time |
 | UR-004 | The game is playable in a browser with no account, key or installation |
 | UR-005 | The player chooses the interpreter, including a local one that sends no sentence over the network |
-| UR-006 | Mistakes are possible, but the only fatal one is announced in advance |
+| UR-006 | Mistakes are possible, but fatal ones are deliberate and announced in advance |
 | UR-007 | Movement is immediate and free of charge |
 | UR-008 | The player can measure and compare interpreters |
 | UR-009 | The game is comfortable by touch and by keyboard |
@@ -113,7 +114,7 @@ Verified by `npm test`. The test carries the same ID as the requirement.
 | SR-031 | Forcing the sarcophagus with the seal frees the count | UR-002 |
 | SR-032 | Forcing it without the seal ends the game with death | UR-006 |
 | SR-033 | JSON surrounded by text is recovered without a second paid call | UR-005 |
-| SR-034 | Rules alone reach all six endings from Italian sentences | UR-001, UR-004 |
+| SR-034 | Rules alone reach all seven endings from Italian sentences | UR-001, UR-004 |
 | SR-035 | Rules cover clues, oil and dialogue | UR-001 |
 | SR-036 | A destructive gesture without a place never concludes the game; unrelated sentences are `INVALID` | UR-006 |
 | SR-037 | Rules solve at least 90% of the golden set | UR-001 |
@@ -127,6 +128,7 @@ Verified by `npm test`. The test carries the same ID as the requirement.
 | SR-045 | A slow interpreter is stopped at a time limit or on request | UR-005, UR-009 |
 | SR-046 | Every save carries versions, date and a fingerprint of the resulting state | UR-003 |
 | SR-047 | A save that an update changed or broke is detected and reported | UR-003 |
+| SR-048 | Diving into the moat is fatal; approaching the water is not | UR-006 |
 
 ## 7. Interface requirements
 
@@ -158,7 +160,7 @@ Verified in Chromium by `npm run test:e2e`, with stand-ins for Claude and for th
 | Prompt injection from the player's sentence | Delimiters (SR-016), prompt rule 11, and an engine that accepts only the schema (SR-001) |
 | Greedy patterns capture ambiguous sentences | Whole-sentence match on a closed set (SR-025b) |
 | Player stranded without oil | Jar, lantern that can be put out, way back always open (SR-021, SR-024) |
-| Death feels arbitrary | Warning in the forge (SR-030), undo (UI-006) |
+| Death feels arbitrary | Warning in the forge (SR-030) and in the moat's description, dive distinct from approach (SR-048), undo (UI-006) |
 | Lost game or incompatible save | Saves are logs rebuilt by replay (SR-008); fingerprint (SR-047) and notice (UI-012); file export (UI-005) |
 | Claude unavailable, refused or rate limited | Rules take over (UI-003) |
 | Unexpected cost for the player | Platform consent, quick tier first, one call per turn when it suffices (SR-012b, SR-033), confirmation before measurements (UI-007) |

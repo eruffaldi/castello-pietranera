@@ -2,6 +2,12 @@
 Engine, parser, app e strumenti. Formato: Keep a Changelog. SemVer: MAJOR cambia il contratto JSON o lo schema del salvataggio.
 I contenuti del gioco hanno un flusso separato in CHANGELOG-STORIA.md.
 
+## [0.15.0] — 2026-12-31
+### Aggiunto
+- Verbi del tuffo (tuffarsi, buttarsi, saltare, nuotare, fare il bagno) nelle regole e nei due prompt: sono MOVE con
+  direzione DOWN verso l'acqua, quindi il contratto dei comandi non cambia.
+- Tre casi nel golden set e SR-048. Totale 51 test unitari.
+
 ## [0.14.0] — 2026-12-31
 ### Aggiunto
 - Salvataggio automatico visibile: il Menu dice quando è avvenuto l'ultimo e avvisa se il browser non lo permette.

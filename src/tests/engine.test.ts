@@ -153,3 +153,15 @@ test("SR-032 forcing it without the seal is fatal", () => {
   assert.match(r.text, /si richiude/);
   assert.match(step(r.state, c("LOOK")).text, /conclusa/);
 });
+
+test("SR-048 diving into the moat is a light-hearted death; approaching the water is harmless", () => {
+  const bridge = initialState();
+  const near = step(bridge, c("MOVE", "fossato"));
+  assert.equal(near.state.ended, null); assert.match(near.text, /si tuffi/);
+  const dive = step(bridge, c("MOVE", "acqua", "DOWN"));
+  assert.equal(dive.state.ended, "tuffo"); assert.match(dive.text, /sette e mezzo/); assert.doesNotMatch(dive.text, /sigillo/);
+  const withSeal = step(replay(AT_BRIDGE_WITH_SEAL), c("MOVE", "acqua nera", "DOWN"));
+  assert.equal(withSeal.state.ended, "tuffo"); assert.match(withSeal.text, /sigillo.*vento/);
+  const hall = replay([...LIGHT_LANTERN, c("MOVE", null, "WEST"), c("MOVE", null, "NORTH")]);
+  assert.equal(step(hall, c("MOVE", "acqua", "DOWN")).state.room, "sala");   // never mistaken for the crypt stairs
+});

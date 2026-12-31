@@ -1,8 +1,8 @@
 // Engine Layer: FSM deterministica. Nessuna I/O, nessuna casualità.
 import { ACTIONS, DIRECTIONS, type Command, type Ending, type GameState, type StepResult } from "./types.js";
-import { ITEMS, NPCS, ROOMS, START_ROOM, LOW_CONFIDENCE, CLUES, EXIT_ROOM, OIL_START, OIL_REFILL } from "./world.js";
+import { ITEMS, NPCS, ROOMS, START_ROOM, LOW_CONFIDENCE, CLUES, EXIT_ROOM, ACQUA, OIL_START, OIL_REFILL } from "./world.js";
 
-export const ENGINE_VERSION = "0.14.0";
+export const ENGINE_VERSION = "0.15.0";
 
 const DIR_IT: Record<string, string> = { NORTH: "nord", SOUTH: "sud", EAST: "est", WEST: "ovest", UP: "su", DOWN: "giù" };
 
@@ -42,6 +42,7 @@ const EPILOGHI: Record<Ending, (sa: boolean) => string> = {
     : "Ti liberi del sigillo quasi per istinto, senza saper dire perché.\nIl castello geme in ogni trave. Dalla cripta sale un suono di pietra che si apre, e dalla sala uno di stoffa che cade a terra vuota.\nNon capirai mai del tutto cosa hai sciolto, ma il vento torna a muovere le fronde.\n\nFINE — il patto è rotto, per caso.",
   liberato: () => "Infili la leva sotto il coperchio e spingi con tutto il peso. La pietra cede di un dito, poi scivola.\nQualcosa tira: la cassa vuole richiudersi su di te. Ma il sigillo che porti addosso è la chiave della casata, e finché sta fuori la pietra non può serrarsi su nessuno.\nDentro non c'è un corpo: c'è un uomo che apre gli occhi e respira come chi riemerge. In alto, un grido di stoffa e poi niente.\n\nRisalite insieme. Il conte non parla per tutto il tragitto, e sul ponte ti dice soltanto il tuo nome, che non gli avevi detto.\n\nFINE — hai aperto la pietra e sei rimasto fuori.",
   imprigionato: () => "Infili la leva sotto il coperchio e spingi. La pietra cede di un dito.\nDal bordo esce un freddo che non è aria. La leva ti si incolla alla mano, il coperchio scivola via e la cassa è vuota: il conte non è più lì da tempo, o forse non lo è mai stato.\nLa pietra vuole sempre qualcuno dentro. Il ferro apre, ma non trattiene.\nL'ultima cosa che senti, mentre la pietra si richiude, è un passo leggero sulle scale che sale verso la luce.\n\nFINE — il posto era libero, e lo hai preso tu.",
+  tuffo: () => "Ti tuffi con uno stile che meriterebbe un pubblico.\nNessuno schizzo. Nessun cerchio. L'acqua nera ti accoglie con un educato «oh».\n\nLa mattina dopo, sul ponte, ci sono i tuoi stivali: asciutti, lucidati, con dentro un biglietto.\n«Ospite gradito. Tuffo: sette e mezzo. Si prega di non mandarne altri prima di cena.»\nLa grafia non è del conte. Non è nemmeno di Vilmaro. Al castello, sull'argomento, si cambia discorso.\n\nFINE — sei morto, ma nessuno sa dire esattamente di cosa.",
   fuga: () => "Attraversi il ponte con il sigillo in tasca.\nAlle tue spalle non succede niente: nessun crollo, nessun grido. Il castello aspetta, come ha sempre fatto.\nIl sigillo però pesa ogni giorno un po' di più, e di notte è freddo anche d'estate.\n\nFINE — te ne sei andato con il problema addosso.",
   abbandono: () => "Attraversi il ponte a mani vuote e non ti volti.\nPietranera resta dietro di te, intatta: un banchetto mai finito, un uomo legato sotto la pietra, un altro che aspetta il suo cambio.\nQualcun altro, un giorno, salirà quelle scale.\n\nFINE — hai lasciato tutto com'era.",
 };
@@ -117,6 +118,15 @@ export function step(prev: GameState, cmd: Command): StepResult {
       return out(inv.length ? `Porti con te: ${inv.join(", ")}.` : "Non porti nulla.", false);
     }
     case "MOVE": {
+      if (t && matches(t, ACQUA)) {
+        if (s.room !== "ponte") return out("Qui non c'è acqua in cui tuffarsi.");
+        if (cmd.direction !== "DOWN")
+          return out("Ti affacci dal parapetto. L'acqua nera è liscia come un vetro e ha l'aria di aspettare che qualcuno si tuffi.");
+        const conSigillo = s.items.sigillo === "inventory";
+        if (conSigillo) s.items.sigillo = "consumed";
+        const testo = finale(s, "tuffo");
+        return out(conSigillo ? testo.replace("\n\nFINE", "\nIl sigillo che avevi in tasca, invece, se lo sono tenuto. Da quella notte, intorno al castello, è tornato il vento.\n\nFINE") : testo);
+      }
       let dir = cmd.direction;
       if (!dir && t) dir = (Object.entries(room.exits).find(([, e]) => matches(t, ROOMS[e!.to]!.names))?.[0] ?? null) as typeof dir;
       if (!dir) return out("Dove vuoi andare?", false);
@@ -235,8 +245,8 @@ function useCmd(s: GameState, t: string | null, on: string | null, out: (x: stri
     s.items.sigillo = "consumed";
     return out(finale(s, "sigillo"));
   }
-  if (id === "sigillo" && onIs("fossato", "acqua", "fossa", "altare", "pietra", "spigolo")) {
-    if (s.room === "ponte" && onIs("fossato", "acqua", "fossa")) {
+  if (id === "sigillo" && onIs(...ACQUA, "altare", "pietra", "spigolo")) {
+    if (s.room === "ponte" && onIs(...ACQUA)) {
       s.items.sigillo = "consumed";
       return out("Lasci cadere il sigillo nell'acqua nera.\n\n" + finale(s, "spezzato"));
     }

@@ -14,9 +14,11 @@ export interface Item { name: string; names: string[]; text: string; start: stri
 export interface Npc { name: string; names: string[]; text: string; lines: string[]; unmasked: string[]; }
 
 /** Versione dei contenuti: mondo, testi, enigmi, finali (flusso separato dal codice). */
-export const STORY_VERSION = "1.2.0";
+export const STORY_VERSION = "1.3.0";
 
 export const START_ROOM = "ponte";
+/** Nomi dell'acqua del fossato: tuffarcisi è MOVE con uno di questi e direzione DOWN. */
+export const ACQUA = ["fossato", "acqua", "acqua nera", "fossa"];
 export const LOW_CONFIDENCE = 0.5;
 export const EXIT_ROOM = "__uscita";      // oltre il ponte: fine della partita
 export const OIL_START = 25;              // turni di luce iniziali
@@ -65,7 +67,7 @@ export const ROOMS: Record<string, Room> = {
     name: "Ponte levatoio", names: ["ponte", "ponte levatoio", "ingresso"],
     text: "Il ponte levatoio è abbassato sopra un fossato di acqua nera e immobile. Oltre l'arco, a nord, il cortile di Pietranera. A sud, la strada da cui sei venuto.",
     exits: { NORTH: { to: "cortile" }, SOUTH: { to: EXIT_ROOM } },
-    scenery: [{ names: ["fossato", "acqua"], text: "L'acqua non riflette nulla. Nemmeno te. Qualunque cosa vi cada dentro, non risale." },
+    scenery: [{ names: ACQUA, text: "L'acqua non riflette nulla. Nemmeno te. Qualunque cosa vi cada dentro, non risale." },
               { names: ["arco", "castello", "mura", "strada"], text: "Pietra scura, quasi nera, lisciata dalla pioggia. Nessuna sentinella sulle mura." }],
   },
   cortile: {

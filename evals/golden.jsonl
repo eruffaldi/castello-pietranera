@@ -21,3 +21,6 @@
 {"id": "g021", "raw": "spezzo il sigillo sull'altare", "expected": {"action": "USE", "target": "sigillo", "direction": null, "parameters": {"on": "altare"}}, "reviewed": false, "source": "seed"}
 {"id": "g022", "raw": "forzo il coperchio con la leva", "expected": {"action": "USE", "target": "leva", "direction": null, "parameters": {"on": "coperchio"}}, "reviewed": false, "source": "seed"}
 {"id": "g023", "raw": "faccio leva sul sarcofago", "expected": {"action": "USE", "target": "leva", "direction": null, "parameters": {"on": "sarcofago"}}, "reviewed": false, "source": "seed"}
+{"id": "g024", "raw": "mi tuffo nell'acqua", "expected": {"action": "MOVE", "target": "acqua", "direction": "DOWN", "parameters": {}}, "reviewed": false, "source": "seed"}
+{"id": "g025", "raw": "mi butto nel fossato", "expected": {"action": "MOVE", "target": "fossato", "direction": "DOWN", "parameters": {}}, "reviewed": false, "source": "seed"}
+{"id": "g026", "raw": "mi avvicino al fossato", "expected": {"action": "MOVE", "target": "fossato", "direction": null, "parameters": {}}, "reviewed": false, "source": "seed"}

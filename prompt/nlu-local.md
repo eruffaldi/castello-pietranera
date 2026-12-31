@@ -5,6 +5,7 @@ direction: solo per MOVE, altrimenti NONE.
 on: solo per USE, la cosa su cui si agisce, oppure "".
 Esempi:
 salgo sulla torre -> {"action":"MOVE","target":"torre","direction":"UP","on":""}
+mi tuffo nel lago -> {"action":"MOVE","target":"lago","direction":"DOWN","on":""}
 vado in cucina -> {"action":"MOVE","target":"cucina","direction":"NONE","on":""}
 raccolgo il pugnale -> {"action":"TAKE","target":"pugnale","direction":"NONE","on":""}
 fruga nel baule -> {"action":"EXAMINE","target":"baule","direction":"NONE","on":""}
