@@ -1,0 +1,58 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pietranera — banco di prova del parser locale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600&family=IM+Fell+English+SC&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--parch:#E9DFC6;--parch2:#DDD0B1;--ink:#27221C;--ink2:#6B5F50;--rubric:#8A2A1B;--gilt:#9A7B3F;--rule:#C4B393;--ok:#3F6B3A;
+--serif:"EB Garamond",Garamond,serif;--display:"IM Fell English SC",Georgia,serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--parch:#1F1D1A;--parch2:#2A2723;--ink:#E4DAC4;--ink2:#9B8E79;--rubric:#C9654E;--gilt:#C4A265;--rule:#413A30;--ok:#8FB07F}}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--parch);color:var(--ink);font:1.05rem/1.6 var(--serif)}
+main{max-width:58rem;margin:0 auto;padding:1.5rem 1.1rem 4rem}
+h1{font:400 clamp(1.6rem,5vw,2.4rem)/1.1 var(--display);margin:0}
+.lede{color:var(--ink2);font-style:italic;max-width:48ch;margin:.4rem 0 1.4rem}
+h2{font:400 1.3rem var(--display);margin:2rem 0 .4rem;padding-bottom:.25rem;border-bottom:1px solid var(--rule)}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}
+button{font:600 .95rem var(--serif);background:transparent;color:var(--rubric);border:1px solid var(--rubric);border-radius:2px;padding:.3rem .8rem;cursor:pointer}
+button:hover{background:var(--rubric);color:var(--parch)}
+button:disabled{opacity:.5;cursor:default;background:transparent;color:var(--rubric)}
+select,input[type=text]{font:inherit;font-size:.9rem;background:var(--parch2);color:var(--ink);border:1px solid var(--rule);border-radius:2px;padding:.25rem .45rem}
+#modelid{font-family:var(--mono);font-size:.78rem;flex:1;min-width:14rem}
+#frase{flex:1;min-width:14rem}
+label{display:flex;gap:.4rem;align-items:center;font-size:.92rem;color:var(--ink2)}
+progress{width:100%;height:.5rem}
+.stato{font-style:italic;color:var(--ink2);font-size:.9rem;min-height:1.3em;margin:.3rem 0}
+pre{font:.78rem/1.5 var(--mono);white-space:pre-wrap;background:var(--parch2);border:1px solid var(--rule);padding:.6rem;margin:.5rem 0;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.85rem;margin-top:.6rem}
+th,td{text-align:left;vertical-align:top;padding:.35rem .5rem;border-bottom:1px solid var(--rule)}
+th{color:var(--ink2);font-weight:600}
+td.mono,th.mono{font-family:var(--mono);font-size:.76rem}
+tr.ko td:first-child{border-left:3px solid var(--rubric)}
+tr.ok td:first-child{border-left:3px solid var(--ok)}
+.tw{overflow-x:auto}
+.sintesi{font-family:var(--mono);font-size:.8rem;white-space:pre-wrap}
+</style></head><body><main>
+<h1>Banco di prova del parser</h1>
+<p class="lede">Misura un modello eseguito nel browser sul golden set del Castello di Pietranera. Nessun dato esce da questa pagina: pesi, inferenza e risultati restano in locale.</p>
+
+<h2>Modello</h2>
+<div class="row"><select id="model"></select><input type="text" id="modelid" spellcheck="false" aria-label="Identificativo del modello"></div>
+<div class="row"><button type="button" id="carica">Scarica e attiva</button>
+<label><input type="checkbox" id="vincolo" checked> vincolo dello schema</label>
+<label><input type="checkbox" id="rapida" checked> via rapida a regole</label></div>
+<progress id="prog" value="0" max="1" hidden></progress>
+<p class="stato" id="statoModello"></p>
+
+<h2>Frase singola</h2>
+<div class="row"><input type="text" id="frase" placeholder="es. scaldo il sigillo sulla fiamma" aria-label="Frase da interpretare"><button type="button" id="prova" disabled>Interpreta</button></div>
+<pre id="esito" hidden></pre>
+
+<h2>Golden set</h2>
+<div class="row"><button type="button" id="esegui" disabled>Esegui tutti i casi</button><button type="button" id="esporta" disabled>Esporta risultati</button></div>
+<p class="stato" id="statoRun"></p>
+<p class="sintesi" id="sintesi"></p>
+<div class="tw"><table id="tabella" hidden><thead><tr><th>#</th><th>frase</th><th class="mono">atteso</th><th class="mono">ottenuto</th><th>ms</th></tr></thead><tbody id="righe"></tbody></table></div>
+<script>/*APP*/</script>
+</main></body></html>

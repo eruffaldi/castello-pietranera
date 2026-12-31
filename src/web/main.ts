@@ -1,0 +1,281 @@
+// App standalone per claude.ai: engine nel browser, parser cieco via capability `sample`.
+import PROMPT from "../../prompt/nlu-prompt.md";
+import { ENGINE_VERSION, initialState, replay, step, validate } from "../engine.js";
+import { parseWithCascade, type Attempt, type LlmCall, type Tier } from "../nlu.js";
+import { claudeAiLlm, FATAL_CODES, type SampleFn } from "../parsers/claudeai.js";
+import { ROOMS, STORY_VERSION } from "../world.js";
+import { linkCommand } from "../fastparse.js";
+import type { Command, GameState } from "../types.js";
+
+interface Meta { tier: Tier | null; attempts: Attempt[]; }
+interface Save { format: "pietranera-save"; schema: 1; engineVersion: string; log: Command[]; meta?: (Meta | null)[]; }
+interface Downloads { save(r: { filename: string; data: string }): Promise<unknown>; }
+declare global { interface Window { claude?: { use(name: string): Promise<unknown> } } }
+
+const KEY = "pietranera.save";
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const log = $("log"), form = $<HTMLFormElement>("form"), input = $<HTMLInputElement>("cmd"), status = $("status");
+const showJson = $<HTMLInputElement>("showjson");
+
+let save: Save;
+let claudeParser: LlmCall | null = null;
+let sampleNs: SampleFn | null = null;
+let localParser: LlmCall | null = null;
+let downloads: Downloads | null = null;
+let busy = false;
+const touchDevice = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* storage non disponibile */ } }
+function fresh(): Save {
+  const look: Command = { action: "LOOK", target: null, direction: null, parameters: {}, confidence: 1, raw: "(inizio partita)" };
+  return { format: "pietranera-save", schema: 1, engineVersion: ENGINE_VERSION, log: [look], meta: [null] };
+}
+function isSave(x: unknown): x is Save {
+  const s = x as Save;
+  return !!s && s.format === "pietranera-save" && Array.isArray(s.log) && s.log.every(c => validate(c) === null);
+}
+
+function el(tag: string, cls: string, text: string) { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; }
+function describeCmd(c: Command, m: Meta | null | undefined) {
+  const parts = [c.action, c.target ?? "", c.direction ?? "", c.parameters.on ? `on=${c.parameters.on}` : "", `conf ${c.confidence.toFixed(2)}`];
+  const tier = m ? (m.tier ?? "fallito") : "";
+  const esc = m && m.attempts.length > 1 ? ` (${m.attempts.map(a => `${a.tier}:${a.outcome}`).join(", ")})` : "";
+  return parts.filter(Boolean).join(" ") + (tier ? `  [${tier}${esc}]` : "");
+}
+const DIR_IT: Record<string, string> = { NORTH: "nord", SOUTH: "sud", EAST: "est", WEST: "ovest", UP: "su", DOWN: "giù" };
+
+/** Nell'ultima scena le uscite sono collegamenti: un tocco, nessuna interpretazione, nessun costo. */
+function sceneNode(text: string, s: GameState, attivo: boolean): HTMLElement {
+  const uscite = Object.keys(ROOMS[s.room]?.exits ?? {}).map(d => [d, DIR_IT[d]!] as const);
+  if (!attivo || s.ended || !uscite.length) return el("p", "scene", text);
+  const i = text.lastIndexOf("Uscite: ");                        // l'elenco dell'engine diventa cliccabile
+  const p = el("p", "scene", (i < 0 ? text + "\n\n" : text.slice(0, i)) + "Uscite: ");
+  uscite.forEach(([dir, nome], k) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "exit"; b.textContent = nome;
+    b.addEventListener("click", () => { if (!busy) apply(linkCommand(dir as never, nome), { tier: "regole", attempts: [] }); });
+    p.append(b, document.createTextNode(k < uscite.length - 1 ? ", " : "."));
+  });
+  return p;
+}
+
+function addTurn(c: Command, m: Meta | null | undefined, text: string, s: GameState, attivo: boolean) {
+  const turn = document.createElement("section");
+  turn.className = "turn";
+  if (c.raw && !c.raw.startsWith("(")) turn.append(el("p", "you", c.raw));
+  turn.append(el("p", "json", describeCmd(c, m)));
+  turn.append(sceneNode(text, s, attivo));
+  log.append(turn);
+}
+function render() {
+  log.replaceChildren();
+  let s: GameState = initialState();
+  save.log.forEach((c, i) => {
+    const r = step(s, c); s = r.state;
+    addTurn(c, save.meta?.[i], r.text, s, i === save.log.length - 1);
+  });
+  footer(s);
+  requestAnimationFrame(() => log.lastElementChild?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  if (touchDevice) setTimeout(() => log.lastElementChild?.scrollIntoView({ block: "start" }), 350);   // dopo la chiusura della tastiera
+}
+function footer(s: GameState) {
+  $("state").textContent = s.flags.lanterna_accesa ? `olio ${s.oil}` : "";
+}
+function apply(c: Command, m: Meta | null) {
+  save.log.push(c); (save.meta ??= []).push(m); persist();
+  render();
+}
+
+const COPY: Record<string, string> = {
+  not_granted: "Hai negato l'uso di Claude per questa pagina. Ricarica per decidere di nuovo.",
+  rate_limited: "Troppe richieste ravvicinate. Aspetta qualche secondo e riprova.",
+  sampling_disabled: "L'uso di Claude è disattivato per questa vista.",
+  session_expired: "Sessione scaduta. Ricarica la pagina.",
+};
+
+form.addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const raw = input.value.trim();
+  if (!raw || busy) return;
+  if (raw.startsWith("{")) {                                       // comando JSON diretto (debug / senza parser)
+    try {
+      const c = { ...(JSON.parse(raw) as Command), raw };
+      const err = validate(c);
+      if (err) { status.textContent = `Comando non valido: ${err}`; return; }
+      input.value = ""; apply(c, null); status.textContent = ""; return;
+    } catch { status.textContent = "JSON non leggibile."; return; }
+  }
+  const { llm, tiers } = active();
+  if (!llm) { status.textContent = "Nessun parser attivo: scegline uno da Parser…, oppure inserisci un comando JSON."; return; }
+  busy = true; input.disabled = true; status.textContent = "Interpreto…";
+  try {
+    const r = await parseWithCascade(raw, PROMPT, llm, tiers);
+    if (r.tier === null) {
+      const fatal = [...FATAL_CODES].find(code => r.attempts.some(a => (a.detail ?? "").includes(`${code}:`)));
+      const ultimo = r.attempts[r.attempts.length - 1];
+      status.textContent = fatal ? COPY[fatal] ?? `Parser non disponibile (${fatal}).`
+        : `Il parser non ha risposto in modo utilizzabile (${ultimo?.outcome ?? "nessun tentativo"}: ${ultimo?.detail ?? "—"}).`;
+      return;
+    }
+    input.value = ""; status.textContent = "";
+    apply(r.command, { tier: r.tier, attempts: r.attempts });
+  } finally {
+    busy = false; input.disabled = false;
+    // Su touch la tastiera coprirebbe la scena appena arrivata: si chiude e si torna a leggere.
+    if (touchDevice) input.blur(); else input.focus();
+  }
+});
+
+/** Conferma in pagina: nelle viste incorporate confirm() può essere bloccato e l'azione sparirebbe in silenzio. */
+function conConferma(btn: HTMLButtonElement, domanda: string, serve: () => boolean, azione: () => void) {
+  const etichetta = btn.textContent ?? "";
+  let armato: number | undefined;
+  const disarma = () => { window.clearTimeout(armato); armato = undefined; btn.textContent = etichetta; };
+  btn.addEventListener("click", () => {
+    if (!serve()) { disarma(); azione(); return; }
+    if (armato !== undefined) { disarma(); azione(); return; }
+    btn.textContent = domanda;
+    armato = window.setTimeout(disarma, 6000);
+  });
+}
+
+conConferma($<HTMLButtonElement>("new"), "Confermi? La partita va persa",
+  () => save.log.length > 1,
+  () => { save = fresh(); persist(); render(); chiudiMenu(); });
+$("undo").addEventListener("click", () => { chiudiMenu(); if (save.log.length > 1) { save.log.pop(); save.meta?.pop(); persist(); render(); } });
+showJson.addEventListener("change", () => document.body.classList.toggle("debug", showJson.checked));
+$("load").addEventListener("change", async e => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  if (!f) return;
+  try {
+    const s: unknown = JSON.parse(await f.text());
+    if (!isSave(s)) throw new Error();
+    save = s; save.meta ??= s.log.map(() => null); persist(); render(); status.textContent = "Partita caricata.";
+  } catch { status.textContent = "Il file non è un salvataggio di Pietranera valido."; }
+  (e.target as HTMLInputElement).value = "";
+});
+$("dl").addEventListener("click", async () => {
+  if (!downloads) return;
+  try { await downloads.save({ filename: `pietranera-partita-t${replay(save.log).turn}.json`, data: JSON.stringify(save, null, 2) }); }
+  catch (e) { const code = (e as { code?: string }).code; if (code !== "declined") status.textContent = `Salvataggio non riuscito (${code ?? "errore"}).`; }
+});
+
+
+// ---- Scelta del parser: Claude su claude.ai oppure modello locale WebLLM ----
+import GOLDEN from "../../evals/golden.jsonl";
+import { WEBLLM_MODELS, webllmLlm } from "../parsers/webllm.js";
+import { loadEngine, webgpuAvailable } from "./webllm-loader.js";
+import { score, type GoldenCase, type Prediction } from "../evalcore.js";
+
+const PREF = "pietranera.parser";
+interface Pref { backend: "claude" | "webllm"; tier: Tier; model: string; }
+let pref: Pref = { backend: "claude", tier: "quick", model: WEBLLM_MODELS[0]!.id };
+try { Object.assign(pref, JSON.parse(localStorage.getItem(PREF) ?? "{}") as Partial<Pref>); } catch { /* ignora */ }
+const savePref = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch { /* ignora */ } };
+
+const panel = $<HTMLDialogElement>("panel"), modelSel = $<HTMLSelectElement>("model"),
+  modelId = $<HTMLInputElement>("modelid"), tierSel = $<HTMLSelectElement>("tier"),
+  prog = $<HTMLProgressElement>("prog"), whyLocal = $("why-webllm"), whyClaude = $("why-claude");
+
+/** Parser attivo e catena di tier da usare. */
+function active(): { llm: LlmCall | null; tiers: Tier[] } {
+  if (pref.backend === "webllm") return { llm: localParser, tiers: ["local"] };
+  return { llm: claudeParser, tiers: pref.tier === "quick" ? ["quick", "default"] : ["default"] };
+}
+function syncUi() {
+  for (const r of document.querySelectorAll<HTMLInputElement>('input[name="backend"]')) r.checked = r.value === pref.backend;
+  tierSel.value = pref.tier === "local" ? "quick" : pref.tier;
+  modelId.value = pref.model;
+  const { llm } = active();
+  status.textContent = llm ? "" : pref.backend === "webllm"
+    ? "Modello locale non ancora attivo: aprilo da Parser…"
+    : "Parser Claude non disponibile in questa vista. Puoi inserire comandi JSON.";
+}
+modelSel.replaceChildren(...WEBLLM_MODELS.map(m => new Option(`${m.label} (${m.size})`, m.id)));
+modelSel.value = WEBLLM_MODELS.some(m => m.id === pref.model) ? pref.model : "";
+modelSel.addEventListener("change", () => { modelId.value = modelSel.value; });
+for (const r of document.querySelectorAll<HTMLInputElement>('input[name="backend"]'))
+  r.addEventListener("change", () => { pref.backend = r.value as Pref["backend"]; savePref(); syncUi(); });
+tierSel.addEventListener("change", () => { pref.tier = tierSel.value as Tier; savePref(); syncUi(); });
+/** Alcune viste incorporate non espongono l'API dialog: in quel caso il pannello si apre comunque. */
+const apriMenu = () => { if (typeof panel.showModal === "function") panel.showModal(); else panel.setAttribute("open", ""); };
+const chiudiMenu = () => { if (typeof panel.close === "function") panel.close(); else panel.removeAttribute("open"); };
+$("menu").addEventListener("click", apriMenu);
+$("loadbtn").addEventListener("click", () => $<HTMLInputElement>("load").click());
+$("close").addEventListener("click", chiudiMenu);
+
+$("loadmodel").addEventListener("click", async ev => {
+  const btn = ev.currentTarget as HTMLButtonElement;
+  if (!webgpuAvailable()) { whyLocal.textContent = "Questo browser non espone WebGPU."; return; }
+  btn.disabled = true; prog.hidden = false; whyLocal.textContent = "Avvio del download…";
+  pref.model = modelId.value.trim(); pref.backend = "webllm"; savePref();
+  try {
+    const engine = await loadEngine(pref.model, p => { prog.value = p.progress; whyLocal.textContent = p.text; });
+    localParser = webllmLlm(engine);
+    whyLocal.textContent = "Modello attivo. I pesi restano nella cache del browser.";
+    prog.hidden = true; syncUi();
+  } catch (e) {
+    prog.hidden = true;
+    whyLocal.textContent = `Caricamento non riuscito: ${(e as Error).message}. Su claude.ai il download dei pesi è bloccato: scarica il file HTML e aprilo in locale.`;
+  } finally { btn.disabled = false; }
+});
+
+async function eseguiValutazione(btn: HTMLButtonElement) {
+  const out = $("evalout");
+  const { llm, tiers } = active();
+  const golden = GOLDEN.split("\n").filter(l => l.trim()).map(l => JSON.parse(l) as GoldenCase);
+  if (!llm) { out.hidden = false; out.textContent = "Nessun parser attivo."; return; }
+  btn.disabled = true; out.hidden = false;
+  const preds: Prediction[] = [];
+  for (const g of golden) {
+    out.textContent = `Caso ${preds.length + 1}/${golden.length}: ${g.raw}`;
+    const r = await parseWithCascade(g.raw, PROMPT, llm, tiers);
+    preds.push({ id: g.id, command: r.command, tier: r.tier });
+  }
+  const s = score(golden, preds);
+  const pct = (a: number) => `${((100 * a) / s.cases).toFixed(0)}%`;
+  const regole = preds.filter(p => p.tier === "regole").length;
+  out.textContent = [
+    `${s.cases} casi — validi ${pct(s.valid)}, esatti ${pct(s.exact)}, escalation ${pct(s.escalated)}, senza LLM ${pct(regole)}`,
+    `action ${pct(s.fields.action)}  target ${pct(s.fields.target)}  direction ${pct(s.fields.direction)}  on ${pct(s.fields.on)}`,
+    ...s.mismatches.map(m => `✗ ${m.id} [${m.fields.join(",")}] ${m.raw}`),
+    "I casi non sono ancora stati rivisti a mano: leggi le differenze prima di fidarti del totale.",
+  ].join("\n");
+  btn.disabled = false;
+}
+$("diag").addEventListener("click", async ev => {
+  const btn = ev.currentTarget as HTMLButtonElement, out = $("diagout");
+  btn.disabled = true; out.textContent = "Chiamata in corso…";
+  try {
+    if (!window.claude) { out.textContent = "Questa pagina non gira dentro claude.ai."; return; }
+    const ns = sampleNs ?? (await window.claude.use("sample") as SampleFn | null);
+    if (!ns) { out.textContent = "La capability sample non è disponibile in questa vista (non concessa, non servita o non caricata)."; return; }
+    sampleNs = ns; claudeParser = claudeAiLlm(ns); syncUi();
+    const r = await ns.json('Rispondi con esattamente {"ok":true} e nient\'altro.', { modelTier: "quick" });
+    out.textContent = `Risposta ricevuta: ${JSON.stringify(r)}`;
+  } catch (e) {
+    const err = e as { code?: string; message?: string };
+    out.textContent = `Errore: ${err.code ?? "sconosciuto"} — ${err.message ?? String(e)}`;
+  } finally { btn.disabled = false; }
+});
+
+conConferma($<HTMLButtonElement>("runeval"), "Confermi? Consuma il tuo utilizzo",
+  () => pref.backend === "claude",
+  () => void eseguiValutazione($<HTMLButtonElement>("runeval")));
+
+if (!webgpuAvailable()) whyLocal.textContent = "Questo browser non espone WebGPU: il modello locale non può girare.";
+else if (window.claude) whyLocal.textContent = "Su claude.ai il download dei pesi è bloccato: scarica il file HTML e aprilo in locale.";
+if (!window.claude) whyClaude.textContent = "Disponibile solo dentro claude.ai.";
+syncUi();
+
+// Avvio
+try { const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null"); save = isSave(s) ? s : fresh(); } catch { save = fresh(); }
+render();
+$("ver").textContent = `codice ${ENGINE_VERSION} — storia ${STORY_VERSION}`;
+(async () => {
+  if (!window.claude) return;                                   // fuori da claude.ai resta il solo parser locale
+  const [sample, dl] = await Promise.all([window.claude.use("sample"), window.claude.use("downloads")]);
+  if (sample) { sampleNs = sample as SampleFn; claudeParser = claudeAiLlm(sampleNs); }
+  if (dl) { downloads = dl as Downloads; $("dl").hidden = false; }
+  syncUi();
+})();

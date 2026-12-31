@@ -1,0 +1,134 @@
+import type { Direction } from "./types.js";
+
+export interface Exit { to: string; lockedBy?: string; lockedText?: string; }
+export interface Scenery { names: string[]; text: string; reveals?: string; revealText?: string; clue?: string; }
+export interface Room {
+  name: string;
+  names: string[];                 // alias usati per MOVE con target
+  text: string;
+  exits: Partial<Record<Direction, Exit>>;
+  scenery: Scenery[];
+  npc?: string;
+}
+export interface Item { name: string; names: string[]; text: string; start: string; clue?: string; needsLight?: boolean; }
+export interface Npc { name: string; names: string[]; text: string; lines: string[]; unmasked: string[]; }
+
+/** Versione dei contenuti: mondo, testi, enigmi, finali (flusso separato dal codice). */
+export const STORY_VERSION = "1.2.0";
+
+export const START_ROOM = "ponte";
+export const LOW_CONFIDENCE = 0.5;
+export const EXIT_ROOM = "__uscita";      // oltre il ponte: fine della partita
+export const OIL_START = 25;              // turni di luce iniziali
+export const OIL_REFILL = 25;
+
+/** Indizi che, messi insieme, rivelano chi ha davvero stretto il patto. */
+export const CLUES = ["coppe", "lapide", "lettera", "mani", "incisione"] as const;
+export type Clue = (typeof CLUES)[number];
+
+export const ITEMS: Record<string, Item> = {
+  lanterna: { name: "una lanterna di ottone", names: ["lanterna", "lume", "lampada"], start: "stalle",
+    text: "Una lanterna di ottone annerito. Lo stoppino è ancora buono." },
+  acciarino: { name: "un acciarino", names: ["acciarino", "pietra focaia", "focaia"], start: "hidden",
+    text: "Acciarino e pietra focaia, avvolti in un panno cerato. Farebbero ancora scintille." },
+  olio: { name: "una giara d'olio", names: ["olio", "giara", "giara d'olio"], start: "hidden",
+    text: "Una giara sigillata con la cera. Dentro, olio di lampada ancora limpido." },
+  chiave_ferro: { name: "una chiave di ferro", names: ["chiave", "chiave di ferro", "chiave ferro"], start: "hidden",
+    text: "Una chiave pesante, con l'impugnatura a forma di torre." },
+  lettera: { name: "una lettera non spedita", names: ["lettera", "foglio", "missiva"], start: "hidden", clue: "lettera",
+    text: "Grafia del conte, interrotta a metà riga: «Sorella, non temo la pietra. Temo chi siede alla mia destra e mi versa da bere. Se questa lettera parte, è perché non ho più» — qui l'inchiostro finisce." },
+  leva: { name: "una leva di ferro", names: ["leva", "leva di ferro", "ferro", "barra", "sbarra", "piede di porco"], start: "fucina",
+    text: "Una barra di ferro forgiata a scalpello a un'estremità. Pesa, ed è l'unico attrezzo della fucina che nessuno ha portato via." },
+  sigillo: { name: "un sigillo d'argento", names: ["sigillo", "sigillo d'argento", "sigillo argento"], start: "torre",
+    text: "Un sigillo d'argento con lo stemma dei Pietranera: un corvo su una pietra spaccata. È freddo al tatto." },
+};
+
+export const NPCS: Record<string, Npc> = {
+  siniscalco: {
+    name: "il fantasma del siniscalco",
+    names: ["siniscalco", "fantasma", "spettro", "vilmaro", "vecchio"],
+    text: "Una figura pallida in livrea sbiadita. Ti osserva con occhi che hanno smesso di sperare. Sul petto, il distintivo del siniscalco: Vilmaro, custode della casa.",
+    lines: [
+      "«Il conte volle una pietra più dura del tempo. Ora è la pietra ad avere lui, e noi con lui. Nella cripta, sotto di noi.»",
+      "«Il sigillo della casata è in cima alla torre. Riportalo dov'era e ogni cosa tornerà al suo posto. Anch'io.»",
+      "«Non attardarti a leggere le vecchie carte, straniero. La casa mente più dei morti.»",
+    ],
+    unmasked: [
+      "«Hai letto troppo.» La livrea sembra improvvisamente pulita, senza polvere. «Sì: gli versavo io da bere. Volevo la casa, e la pietra me l'ha data. Ma la pietra vuole sempre qualcuno dentro, e quel posto adesso è mio.»",
+      "«Posa il sigillo sulla tomba e il cambio è fatto: lui resta, io esco. Spezzalo, e tornerò ad essere ciò che sono già: niente.»",
+    ],
+  },
+};
+
+export const ROOMS: Record<string, Room> = {
+  ponte: {
+    name: "Ponte levatoio", names: ["ponte", "ponte levatoio", "ingresso"],
+    text: "Il ponte levatoio è abbassato sopra un fossato di acqua nera e immobile. Oltre l'arco, a nord, il cortile di Pietranera. A sud, la strada da cui sei venuto.",
+    exits: { NORTH: { to: "cortile" }, SOUTH: { to: EXIT_ROOM } },
+    scenery: [{ names: ["fossato", "acqua"], text: "L'acqua non riflette nulla. Nemmeno te. Qualunque cosa vi cada dentro, non risale." },
+              { names: ["arco", "castello", "mura", "strada"], text: "Pietra scura, quasi nera, lisciata dalla pioggia. Nessuna sentinella sulle mura." }],
+  },
+  cortile: {
+    name: "Cortile", names: ["cortile"],
+    text: "Un cortile lastricato invaso dalle erbacce. A nord il portone della sala grande, a est le stalle, a ovest una piccola cappella. A sud, il ponte levatoio.",
+    exits: { SOUTH: { to: "ponte" }, NORTH: { to: "sala" }, EAST: { to: "stalle" }, WEST: { to: "cappella" } },
+    scenery: [{ names: ["erbacce", "erba", "lastricato"], text: "Crescono solo tra le pietre, in linee dritte, come se qualcosa le avesse seminate." }],
+  },
+  stalle: {
+    name: "Stalle", names: ["stalle", "stalla"],
+    text: "Box vuoti, paglia marcita, finimenti appesi a chiodi arrugginiti. Una mangiatoia di legno corre lungo la parete. L'uscita è a ovest; a nord un passaggio basso porta alla fucina.",
+    exits: { WEST: { to: "cortile" }, NORTH: { to: "fucina" } },
+    scenery: [{ names: ["mangiatoia"], text: "Legno scuro e fieno secco.", reveals: "acciarino",
+                revealText: "Frugando nel fieno trovi un acciarino avvolto in un panno cerato." },
+              { names: ["paglia", "box"], text: "Paglia marcita, accatastata in un angolo.", reveals: "olio",
+                revealText: "Sotto la paglia, appoggiata alla parete, c'è una giara d'olio da lampada." },
+              { names: ["finimenti", "chiodi"], text: "Cuoio indurito. Nessun cavallo è stato qui da anni." }],
+  },
+  fucina: {
+    name: "Fucina", names: ["fucina", "forgia", "officina", "fabbro"],
+    text: "La forgia del maniscalco: carboni spenti, un'incudine annerita, ganci vuoti alle pareti. Qualcuno ha inciso parole nell'intonaco. Le stalle sono a sud.",
+    exits: { SOUTH: { to: "stalle" } },
+    scenery: [{ names: ["parole", "intonaco", "scritta", "incisione", "parete", "muro"],
+                text: "Lettere scavate in fretta, con una punta: «HO PROVATO COL FERRO. IL FERRO APRE MA NON TRATTIENE. LA PIETRA VUOLE SEMPRE QUALCUNO»." },
+              { names: ["incudine"], text: "Ferro su ferro, segnata da mille colpi. Ci si potrebbe spaccare sopra qualcosa di più tenero." },
+              { names: ["carboni", "forgia", "ganci"], text: "Freddi da secoli. Gli attrezzi sono spariti tutti, tranne uno." }],
+  },
+  cappella: {
+    name: "Cappella", names: ["cappella", "chiesa"],
+    text: "Una cappella stretta, panche rovesciate, un altare di pietra sotto una vetrata incrinata. Nel pavimento, una lapide. L'uscita è a est.",
+    exits: { EAST: { to: "cortile" } },
+    scenery: [{ names: ["altare"], text: "Il piano dell'altare è coperto di polvere.", reveals: "chiave_ferro",
+                revealText: "Sotto la tovaglia sbrindellata, dietro il crocifisso, c'è una chiave di ferro." },
+              { names: ["lapide", "pavimento", "iscrizione"], clue: "lapide",
+                text: "«ADALBERTO DI PIETRANERA — morto la notte del banchetto di San Martino». Sotto, aggiunta più tardi, con altra mano: «VILMARO, SINISCALCO — sopravvissuto al suo signore di tre inverni»." },
+              { names: ["vetrata", "finestra"], text: "Raffigura un corvo che porta una pietra. La crepa gli attraversa il cuore, non le ali." },
+              { names: ["panche"], text: "Rovesciate tutte verso l'uscita, come in una fuga." }],
+  },
+  sala: {
+    name: "Sala grande", names: ["sala", "sala grande", "salone"],
+    text: "Un salone con un camino spento e un lungo tavolo apparecchiato per un banchetto mai finito. Una scala sale verso la torre, dietro una porta di quercia; un'altra scende verso la cripta. A sud, il cortile.",
+    exits: { SOUTH: { to: "cortile" },
+             UP: { to: "torre", lockedBy: "porta_torre_aperta", lockedText: "La porta di quercia della torre è chiusa a chiave." },
+             DOWN: { to: "cripta", lockedBy: "lanterna_accesa", lockedText: "Le scale scendono in un buio assoluto. Senza una luce non ti azzardi." } },
+    scenery: [{ names: ["camino", "cenere"], text: "Cenere fredda. Qualcuno ha inciso nella pietra, in fretta: NON SCENDERE." },
+              { names: ["coppe", "coppa", "tavolo", "banchetto", "posti"], clue: "coppe",
+                text: "Il cibo è polvere nei piatti e ogni coppa è ancora piena fino all'orlo: nessuno ha fatto in tempo a bere. Una sola è vuota e asciutta, al posto alla destra del capotavola." },
+              { names: ["porta", "porta di quercia", "serratura"], text: "Quercia rinforzata con borchie. La serratura è grande, antica." }],
+    npc: "siniscalco",
+  },
+  torre: {
+    name: "Torre", names: ["torre"],
+    text: "La stanza in cima alla torre è quasi spoglia: un scrittoio sotto una feritoia, e il vento gelido che entra. La scala scende verso la sala grande.",
+    exits: { DOWN: { to: "sala" } },
+    scenery: [{ names: ["scrittoio", "tavolino", "cassetto"], text: "Calamaio secco, una penna spezzata.", reveals: "lettera",
+                revealText: "Nel cassetto, sotto la carta bianca, c'è una lettera mai spedita." },
+              { names: ["feritoia", "finestra"], text: "Vedi la campagna intorno: niente si muove, nemmeno le fronde." }],
+  },
+  cripta: {
+    name: "Cripta", names: ["cripta"],
+    text: "Alla luce della lanterna, la cripta si rivela bassa e umida. Al centro, un sarcofago di pietra nera con un incavo sul coperchio. La scala risale verso la sala.",
+    exits: { UP: { to: "sala" } },
+    scenery: [{ names: ["sarcofago", "tomba", "coperchio", "incavo", "mani"], clue: "mani",
+                text: "Sul coperchio è scolpito il conte. Avvicinando la luce vedi ciò che da lontano sembrava devozione: le mani non sono giunte in preghiera, sono legate ai polsi. L'incavo tra loro ha la forma di un sigillo.\nIl coperchio poggia sulla cassa senza malta: un ferro robusto basterebbe a smuoverlo." }],
+  },
+};

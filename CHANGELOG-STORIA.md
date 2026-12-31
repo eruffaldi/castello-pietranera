@@ -1,0 +1,30 @@
+# Changelog — storia
+Mondo, testi, enigmi, finali. Versionamento indipendente dal codice: MINOR per contenuti nuovi,
+PATCH per ritocchi ai testi, MAJOR se cambia l'impianto narrativo.
+
+## [storia 1.2.0] — con codice 0.8.0
+### Aggiunto
+- La **fucina**, a nord delle stalle: incudine, carboni spenti e la leva di ferro.
+- Sulla parete, l'avvertimento di chi ci ha provato prima: «IL FERRO APRE MA NON TRATTIENE. LA PIETRA VUOLE SEMPRE QUALCUNO».
+- Due finali: **liberato** (forzare il sarcofago avendo il sigillo) e **imprigionato** (forzarlo senza: il primo esito mortale). Totale sei.
+- L'incudine come terzo luogo dove spezzare il sigillo.
+### Modificato
+- La descrizione del sarcofago dichiara che il coperchio poggia senza malta.
+
+## [storia 1.1.0] — con codice 0.7.0
+### Modificato
+- L'incisione sul retro del sigillo non si legge più a vista: il retro è coperto da una patina e va scaldato sulla fiamma.
+  Ciò che resta è consumato, «…PONE… SERRA…», e da solo non rivela nulla.
+
+## [storia 1.0.0] — con codice 0.5.0
+### Aggiunto
+- Cinque indizi da collegare: le coppe del banchetto, la lapide, la lettera mai spedita, le mani legate, l'incisione.
+- Il colpo di scena: il siniscalco Vilmaro non è un testimone, è la causa. Con tre indizi osservati cade la maschera.
+- Quattro finali (posare il sigillo, spezzarlo, andarsene con o senza), con epilogo diverso a seconda di quanto il giocatore ha capito.
+- L'olio della lanterna come risorsa limitata, con la giara nascosta sotto la paglia.
+### Modificato
+- Il siniscalco smette di regalare la posizione degli oggetti: indirizza, mente per omissione, scoraggia la lettura delle carte.
+
+## [storia 0.1.0] — con codice 0.1.0
+### Aggiunto
+- Il castello di Pietranera: sette stanze, quattro oggetti, il fantasma del siniscalco, un solo finale.

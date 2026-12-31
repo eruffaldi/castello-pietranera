@@ -1,0 +1,163 @@
+# Changelog — codice
+Engine, parser, app e strumenti. Formato: Keep a Changelog. SemVer: MAJOR cambia il contratto JSON o lo schema del salvataggio.
+I contenuti del gioco hanno un flusso separato in CHANGELOG-STORIA.md.
+
+## [0.9.3] — 2026-09-22
+### Modificato
+- Versionamento separato in due flussi: `codice` (engine, parser, app, strumenti) e `storia`
+  (mondo, testi, enigmi, finali), registrati in `versions.json` e in due changelog distinti.
+- Il pacchetto sorgenti porta entrambe le versioni nel nome; dossier e menu dell'app le mostrano tutte e due.
+- Convenzione di consegna fissata nel README: a ogni richiesta, sorgenti in zip versionato e artefatti aggiornati.
+
+## [0.9.2] — 2026-09-22
+### Corretto
+- L'adattatore descriveva `sample` come un oggetto con il solo metodo `json`, mentre è una funzione
+  con `json` come metodo. La forma testuale ora è dichiarata e usata per il recupero.
+- Se il modello risponde con prosa o recinti markdown attorno al JSON, l'oggetto viene estratto
+  (parser bilanciato, tollerante a graffe dentro le stringhe) invece di perdere il turno.
+  Sui codici fatali non si riprova e non si spende una seconda chiamata.
+- Quando tutti i tentativi falliscono, la riga di stato mostra esito e dettaglio reali del tentativo
+  invece di un messaggio generico.
+### Aggiunto
+- Pulsante "Prova la connessione a Claude" nel menu: una chiamata minima che riporta la risposta
+  o il codice d'errore esatto, per distinguere consenso negato, capability assente e risposta non conforme.
+- SR-033 sul recupero del JSON e sul non riprovare dopo un codice fatale. Totale 36.
+
+## [0.9.1] — 2026-09-22
+### Modificato
+- Catalogo dei modelli locali ordinato per peso e allargato verso il basso: Qwen2.5 0.5B (≈0,4 GB) e
+  Llama 3.2 1B (≈0,7 GB) si aggiungono sotto l'1,1 GB di Qwen2.5 1.5B. Tolto Phi-3.5 mini, il più pesante.
+- Le dimensioni restano approssimate e l'identificativo resta modificabile: il catalogo MLC cambia.
+
+## [0.9.0] — 2026-09-22
+### Aggiunto
+- Banco di prova del parser locale (`src/web/bench.ts`, `dist-web/pietranera-bench.html`): pagina autonoma che
+  carica un modello WebLLM, interpreta una frase singola e misura l'intero golden set.
+  Riporta JSON valido, comando esatto, accordo per campo, quota risolta dalle regole, latenza mediana e 90° percentile,
+  e segna in rosso ogni caso discorde con atteso e ottenuto affiancati.
+- Interruttori per misurare i contributi: vincolo dello schema attivo o no, via rapida a regole attiva o no.
+- Voce "prova a vuoto dell'interfaccia": motore fittizio, nessun download, per verificare pagina e tabella prima
+  di scaricare un modello da un gigabyte.
+- Esportazione dei risultati in JSON, con modello e impostazioni usate.
+- `webllmLlm` accetta ora `vincolo = false` per generare senza schema.
+- Build a due pagine (`npm run build:web` produce gioco e banco di prova).
+### Note
+- La pagina va aperta in locale: su claude.ai i pesi non sono scaricabili. Non esce nulla dal browser.
+- Non è stata eseguita con un modello reale in questo ambiente: verificata con il motore fittizio.
+
+## [0.7.1] — 2026-09-22
+### Corretto
+- Gettare il sigillo nel fossato poteva non produrre nulla: quando l'interprete invertiva i due argomenti di USE
+  ("getto il sigillo nel fossato" letto come target "fossato", oggetto "sigillo"), l'engine rispondeva che non
+  possedevi l'oggetto. Ora, se l'oggetto impugnato compare nel complemento, i due argomenti vengono scambiati.
+- Accettati anche "fossa" e "spigolo" come bersagli, e USE del sigillo sul ponte senza complemento ora indica
+  il fossato invece di rispondere che non c'è nulla in cui inserirlo. Non conclude la partita: il gesto resta esplicito.
+### Modificato
+- Master prompt v0.7.1: gettare, lanciare, buttare, immergere, spezzare, rompere, pulire e scaldare sono dichiarati
+  esplicitamente come USE, con l'ordine degli argomenti fissato da un esempio.
+- Quattro nuovi casi nel golden set, tutti su questi verbi.
+### Test
+- SR-028 (argomenti invertiti) e SR-029 (suggerimento sul ponte). Totale 32.
+
+## [0.6.3] — 2026-09-22
+### Corretto
+- Su dispositivi touch la tastiera restava aperta dopo l'invio e copriva la scena appena scritta.
+  Ora il campo perde il fuoco dopo ogni comando e la vista si riallinea sull'ultimo messaggio;
+  su desktop il cursore resta nella riga di comando, come prima.
+
+## [0.6.2] — 2026-09-22
+### Corretto
+- "Nuova partita" non funzionava nelle viste incorporate: la conferma usava `confirm()`, che lì è bloccato,
+  quindi il pulsante non faceva nulla. Ora la conferma è nel pulsante stesso: il primo tocco chiede,
+  il secondo esegue, e dopo sei secondi si annulla da sé. Stesso trattamento per la valutazione,
+  che chiedeva conferma perché consuma utilizzo.
+- Apertura e chiusura del menu resistono all'assenza dell'API `dialog`.
+
+## [0.6.1] — 2026-09-22
+### Modificato
+- Interfaccia alleggerita: il testo occupa la pagina, corpo più grande e colonna di lettura stretta.
+  Restano visibili solo la riga di comando e un pulsante Menu, che raccoglie partita, visualizzazione,
+  scelta del parser e valutazione.
+- Le uscite sono diventate collegamenti dentro l'ultima scena: si tocca "nord" nel testo invece di scriverlo.
+  L'elenco compare sempre in coda all'ultimo messaggio, anche dopo una risposta che non descrive la stanza,
+  così su telefono non serve mai la tastiera per muoversi.
+- L'unica informazione di stato sempre a schermo è l'olio residuo, e solo a lanterna accesa.
+  Turno e inventario si chiedono al gioco, come in un'avventura testuale.
+
+## [0.6.0] — 2026-09-22
+### Aggiunto
+- Via rapida a regole (`src/fastparse.ts`): direzioni cardinali, salite e discese, "guarda" e "inventario"
+  vengono riconosciuti da espressioni regolari e non raggiungono mai l'LLM. Risposta immediata e costo zero.
+  Il riconoscimento richiede la corrispondenza dell'intera frase: qualsiasi frase con un oggetto o con due azioni
+  resta all'interprete semantico.
+- Collegamenti delle uscite nell'interfaccia: i bottoni sotto la scena producono direttamente il comando di movimento.
+- Nuovo tier `regole` nella cascata, visibile in "Mostra comandi" e misurato dalla valutazione
+  (riga "senza LLM"), così si sa quanta parte della partita non costa nulla.
+- La via rapida si può disattivare nella cascata per misurare l'LLM da solo.
+- Tre nuovi test (SR-025, SR-025b, SR-026), totale 29.
+### Note
+- I comandi da collegamento hanno `raw` fra parentesi e non entrano nel golden set: non sono linguaggio naturale.
+
+## [0.4.0] — 2026-09-22
+### Aggiunto
+- Menu "Parser…" nell'app: scelta fra Claude su claude.ai (con livello di modello) e modello locale nel browser.
+- Backend WebLLM (`src/parsers/webllm.ts`, `src/web/webllm-loader.ts`): il modello si scarica una volta e resta
+  nella cache del browser, richiede WebGPU. La generazione è vincolata dal JSON Schema `Command`,
+  quindi il JSON è valido per costruzione e non solo per istruzione.
+- Catalogo di modelli candidati (Qwen2.5 1.5B e 3B, Llama 3.2 3B, Phi-3.5 mini) con identificativo modificabile,
+  perché il catalogo MLC cambia nel tempo.
+- Valutazione dentro la pagina: esegue i casi del golden set con il backend attivo e mostra validità,
+  esattezza, accordo per campo e differenze. Con Claude chiede conferma, perché consuma utilizzo.
+- Tier `local` nella cascata; gli adattatori esistenti si adeguano senza cambiare l'engine.
+- Test SR-018, SR-019 (totale 21).
+### Note
+- Su claude.ai il modello locale non può funzionare: la pagina pubblicata non può scaricare i pesi.
+  Per usarlo, scarica `pietranera.html` e aprilo dal tuo computer. L'interfaccia lo dice esplicitamente.
+- WebLLM e i modelli locali non sono mai stati eseguiti in questo ambiente: nessuna GPU, nessun accesso al CDN dei pesi.
+  Adattatore e interfaccia sono verificati solo con un motore simulato.
+
+## [0.3.0] — 2026-09-22
+### Aggiunto
+- App web autosufficiente (`src/web/`, `npm run build:web` → `dist-web/pietranera.html`), pubblicata su claude.ai.
+  Engine eseguito nel browser; parser cieco tramite la capability `sample` di claude.ai, con cascata
+  `quick` → `default` e costo a carico di chi gioca, previo consenso alla prima chiamata.
+- Adattatore `src/parsers/claudeai.ts`: prompt e input in un'unica richiesta, input del giocatore tra delimitatori,
+  errori mappati a codici; i codici che rendono inutile l'escalation (consenso negato, limiti) fermano il parser.
+- Salvataggio in locale nel browser, download del salvataggio e caricamento da file.
+  Il formato è lo stesso della CLI: una partita dell'app può alimentare `eval harvest`.
+- Opzione "Mostra comandi": per ogni turno, JSON sintetico, tier usato ed eventuali escalation.
+- Comandi JSON diretti nel campo di input, per debug o quando il parser non è disponibile.
+- Test SR-016, SR-017 (totale 19) e smoke test dell'app con capability simulate.
+### Note
+- Il prompt di sistema non è configurabile tramite `sample`: prompt e input viaggiano nello stesso messaggio.
+- Le risposte identiche entro cinque minuti vengono riproposte dalla cache della piattaforma senza costo.
+
+## [0.2.0] — 2026-09-22
+### Aggiunto
+- JSON Schema del contratto (`schema/command.schema.json`), generato dalle stesse costanti dell'engine (`src/schema.ts`, `npm run schema`).
+- Orchestratore NLU con cascata di tier (`src/nlu.ts`): tier quick, escalation al tier default se il JSON non è valido o la confidence è sotto soglia.
+- Adattatore Anthropic API (`src/parsers/anthropic.ts`): Haiku 4.5 come tier quick, Sonnet 5 come default, tool use forzato con lo schema come `input_schema`, temperatura 0.
+- Golden set `evals/golden.jsonl` con 17 casi iniziali (`source: seed`, da rivedere) e CLI di valutazione `src/eval.ts`: `harvest` dal test drive, `run` via API, `score` campo per campo con tasso di escalation.
+- Pulsante di download dello zip nel dossier di progetto.
+- 8 nuovi test (SR-010 – SR-015), totale 17.
+### Modificato
+- Master prompt v0.2.0: uso preferenziale dello strumento `emit_command`; direzione e luogo compilati insieme quando entrambi presenti.
+- `raw` viene sempre impostato dall'orchestratore, mai preso dall'output del modello.
+- `norm` esportata dall'engine per condividere la normalizzazione con la valutazione.
+### Note
+- Il `cache_control` sul prompt di sistema è predisposto ma inefficace finché il prompt resta sotto la soglia minima di token per il caching del modello.
+- Il comando `run` non è stato eseguito in questo ambiente (nessuna chiave API): validati solo orchestratore e scoring con modelli fittizi.
+
+## [0.1.0] — 2026-09-22
+### Aggiunto
+- Engine FSM deterministico (`src/engine.ts`) con 7 stanze, 4 oggetti, 1 PNG, percorso di vittoria.
+- Mondo di gioco separato dall'engine (`src/world.ts`), dati puri.
+- CLI per il test drive in chat: `new`, `play`, `undo`, `state`. Salvataggio = log dei comandi, stato ricostruito per replay.
+- Master prompt NLU completo (`prompt/nlu-prompt.md`) con regole ed esempi.
+- 9 test unitari tracciati su SPEC.md (node:test).
+### Modificato rispetto alla bozza di specifica
+- Enum `direction`: corretto il refuso `SOUUH` → `SOUTH`.
+- Aggiunta action `INVENTORY`.
+- Aggiunto campo `raw` (input originale) per log e diagnosi del parser.
+- `parameters.on` definito come secondo oggetto di USE.
+- Il parser non riceve conoscenza del mondo: la risoluzione dei nomi è compito dell'engine.
