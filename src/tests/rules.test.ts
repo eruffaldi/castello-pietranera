@@ -7,13 +7,14 @@ import { score, type GoldenCase } from "../evalcore.js";
 
 const play = (sentences: string[]) => replay(sentences.map(parseRegole));
 const GET_LIGHT = ["vai a nord", "entro nelle stalle", "prendi la lanterna", "fruga nella mangiatoia", "raccolgo l'acciarino"];
+const P_PATH = ["scendo nella cripta", "nord", "nord", "est", "vado a est", "sud", "ovest"];
 const GET_SEAL = [...GET_LIGHT, "accendi la lanterna con l'acciarino", "torno nel cortile", "vado in cappella", "esamino l'altare",
   "prendo la chiave di ferro", "est", "entro nella sala", "apro la porta con la chiave", "salgo in cima alla torre",
   "prendi il sigillo d'argento", "scendo"];
 
 test("SR-034 rules alone reach all eight endings from Italian sentences", () => {
   const courtyard = [...GET_SEAL, "sud"], bridge = [...courtyard, "sud"];
-  assert.equal(play([...GET_SEAL, "scendo nella cripta", "poso il sigillo nell'incavo"]).ended, "sigillo");
+  assert.equal(play([...GET_SEAL, ...P_PATH, "poso il sigillo nell'incavo"]).ended, "sigillo");
   assert.equal(play([...bridge, "getto il sigillo nel fossato"]).ended, "spezzato");
   assert.equal(play([...courtyard, "vado in cappella", "spezzo il sigillo sull'altare"]).ended, "spezzato");
   assert.equal(play([...bridge, "sud"]).ended, "fuga");
@@ -26,10 +27,10 @@ test("SR-034 rules alone reach all eight endings from Italian sentences", () => 
     assert.equal(play(["nord", "nord", safe]).ended, null, safe);
   for (const safe of ["vado al fossato", "mi avvicino all'acqua", "guarda il fossato", "mi butto a terra", "salto"])
     assert.equal(play([safe]).ended, null, safe);
-  const lever = [...GET_LIGHT, "accendo la lanterna", "vai nella fucina", "prendi la leva", "torna nelle stalle", "torno nel cortile"];
-  assert.equal(play([...lever, "vado nella sala grande", "scendi", "forzo il coperchio con la leva"]).ended, "imprigionato");
+  const lever = [...GET_LIGHT, "accendo la lanterna", "vai nella fucina", "prendi la leva", "torna nelle stalle", "cerca nella paglia", "prendi l'olio", "torno nel cortile"];
+  assert.equal(play([...lever, "vado nella sala grande", ...P_PATH, "forzo il coperchio con la leva"]).ended, "imprigionato");
   const everything = [...lever, "vado in cappella", "esamina l'altare", "prendi la chiave", "est", "nord", "apri la porta", "su",
-    "prendi il sigillo", "giù", "giù", "apri il sarcofago"];
+    "prendi il sigillo", "giù", "usa la giara d'olio", ...P_PATH, "apri il sarcofago"];
   assert.equal(play(everything).ended, "liberato");
 });
 test("SR-035 rules cover clues, oil and dialogue", () => {

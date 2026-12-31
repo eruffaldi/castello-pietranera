@@ -69,7 +69,7 @@ export function parseRegole(raw: string): Command {
   let m: RegExpExecArray | null;
   // Tuffarsi è un movimento verso il basso; «mi butto» lo è solo se si dice in quale acqua.
   if ((m = TUFFATI.exec(t))) return cmd("MOVE", { target: nome((m[1] ?? "").replace(/^giu\b\s*/, "")) ?? "acqua", direction: "DOWN" });
-  if ((m = BUTTATI.exec(t)) && /^(?:acqua|fossato|fossa)/.test(nome(m[1]!) ?? "")) return cmd("MOVE", { target: nome(m[1]!), direction: "DOWN" });
+  if ((m = BUTTATI.exec(t)) && /^(?:acqua|fossato|fossa|pozzo)/.test(nome(m[1]!) ?? "")) return cmd("MOVE", { target: nome(m[1]!), direction: "DOWN" });
   // Mangiare e bere sono USE della portata; senza dire cosa, l'engine chiede.
   if ((m = MANGIA.exec(t))) {
     const cosa = (m[1] ?? "").replace(/^(?:un|una|qualche)\s*(?:po'?|sorso|pezzo|boccone|morso|fetta|cucchiaio|dito|goccio)\s+(?:di\s+|d')/, "")

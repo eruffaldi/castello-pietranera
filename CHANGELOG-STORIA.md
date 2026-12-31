@@ -2,6 +2,16 @@
 Mondo, testi, enigmi, finali. Versionamento indipendente dal codice: MINOR per contenuti nuovi,
 PATCH per ritocchi ai testi, MAJOR se cambia l'impianto narrativo.
 
+## [storia 1.6.0] — con codice 0.18.0
+### Aggiunto
+- Il **labirinto** tra la sala grande e la cripta: dodici stanze, tre pozzi e tre stanze che non servono a niente.
+  La strada giusta disegna la P dei Pietranera, e l'incisione all'imbocco lo suggerisce.
+- Il fantasma ricompare al bivio e indica la direzione sbagliata. Smascherato, lo ammette.
+- Sottoterra la lanterna consuma il doppio e i pozzi sprecano olio: la giara ora fa davvero la differenza.
+- Ci si può tuffare anche nei pozzi. Comunicano con il fossato.
+### Modificato
+- Dalla cripta si risale alla sala per una grata che si apre solo dall'interno. Il passaggio della libreria salta il labirinto.
+
 ## [storia 1.5.0] — con codice 0.17.0
 ### Aggiunto
 - La **libreria**, a ovest della sala grande: sei libri dai titoli improbabili, da «Zuppe per assediati» a «Il corvo: amico, nemico o contorno?».

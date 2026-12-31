@@ -1,8 +1,8 @@
 // Engine Layer: FSM deterministica. Nessuna I/O, nessuna casualità.
 import { ACTIONS, DIRECTIONS, type Command, type Direction, type Ending, type GameState, type StepResult } from "./types.js";
-import { ITEMS, NPCS, ROOMS, START_ROOM, LOW_CONFIDENCE, CLUES, EXIT_ROOM, ACQUA, TAVOLA, OIL_START, OIL_REFILL } from "./world.js";
+import { ITEMS, NPCS, ROOMS, START_ROOM, LOW_CONFIDENCE, CLUES, EXIT_ROOM, ACQUA, TAVOLA, OIL_START, OIL_REFILL, SPRUZZO } from "./world.js";
 
-export const ENGINE_VERSION = "0.17.0";
+export const ENGINE_VERSION = "0.18.0";
 /** Data di rilascio di questa versione, mostrata nel gioco. */
 export const RELEASE_DATE = "2026-12-31";
 
@@ -55,8 +55,11 @@ function finale(s: GameState, ending: Ending): string {
   return EPILOGHI[ending](insight(s) >= 3);
 }
 
+const alBuio = (s: GameState): boolean => !!ROOMS[s.room]?.buio && !s.flags.lanterna_accesa;
+
 /** Direzioni praticabili o bloccate, ma note al giocatore: i passaggi segreti compaiono solo dopo la scoperta. */
 export function usciteVisibili(s: GameState): Direction[] {
+  if (alBuio(s)) return ["UP"];                                  // a tentoni si ritrova solo la scala
   return (Object.entries(ROOMS[s.room]?.exits ?? {}) as [Direction, { hiddenBy?: string }][])
     .filter(([, e]) => !e.hiddenBy || s.flags[e.hiddenBy]).map(([d]) => d);
 }
@@ -121,18 +124,19 @@ export function step(prev: GameState, cmd: Command): StepResult {
 
   const s = clone(prev);
   const room = ROOMS[s.room]!;
-  const buio = s.room === "cripta" && !s.flags.lanterna_accesa;
+  const buio = alBuio(s);
   const out = (text: string, consumed = true): StepResult => {
     if (!consumed) return { state: prev, text, consumedTurn: false };
     s.turn += 1;
     if (s.flags.lanterna_accesa && !s.ended) {
-      s.oil -= 1;
+      const prima = s.oil;
+      s.oil -= ROOMS[s.room]!.umido ? 2 : 1;
       if (s.oil <= 0) {
         s.flags.lanterna_accesa = false;
-        text += s.room === "cripta"
-          ? "\n\nLa fiamma trema e si spegne: l'olio è finito. Il buio della cripta è totale. Puoi solo risalire a tentoni."
+        text += ROOMS[s.room]!.buio
+          ? "\n\nLa fiamma trema e si spegne: l'olio è finito. Il buio è totale. Senza riaccenderla puoi solo risalire a tentoni."
           : "\n\nLa fiamma trema e si spegne: l'olio è finito.";
-      } else if (s.oil === 5) {
+      } else if (prima > 5 && s.oil <= 5) {
         text += "\n\nLa fiamma si abbassa: nella lanterna resta poco olio.";
       }
     }
@@ -141,8 +145,10 @@ export function step(prev: GameState, cmd: Command): StepResult {
   const t = cmd.target;
 
   if (buio && !(cmd.action === "MOVE" && (cmd.direction === "UP" || (!cmd.direction && t && matches(t, ROOMS.sala!.names))))) {
-    if (cmd.action !== "INVENTORY" && cmd.action !== "INVALID")
-      return out("Nel buio della cripta non distingui nulla. L'unica cosa che puoi fare è risalire le scale.");
+    const luce = ["lanterna", "acciarino", "olio"].flatMap(i => ITEMS[i]!.names);
+    const riaccende = cmd.action === "USE" && [t, cmd.parameters.on].some(x => typeof x === "string" && matches(x, luce));
+    if (!riaccende && cmd.action !== "INVENTORY" && cmd.action !== "INVALID")
+      return out("Nel buio non distingui nulla. Puoi risalire a tentoni o, se hai ancora olio, riaccendere la lanterna.");
   }
 
   switch (cmd.action) {
@@ -156,17 +162,20 @@ export function step(prev: GameState, cmd: Command): StepResult {
       return out(inv.length ? `Porti con te: ${inv.join(", ")}.` : "Non porti nulla.", false);
     }
     case "MOVE": {
-      if (t && matches(t, ACQUA)) {
-        if (s.room !== "ponte") return out("Qui non c'è acqua in cui tuffarsi.");
+      if (buio) { s.room = "sala"; return out(`Segui il muro con una mano sola e risali a tentoni.\n\n${describeRoom(s)}`); }
+      if (t && (matches(t, ACQUA) || (room.pozzo && matches(t, ["pozzo"])))) {
+        if (s.room !== "ponte" && !room.pozzo) return out("Qui non c'è acqua in cui tuffarsi.");
+        if (cmd.direction !== "DOWN" && room.pozzo)
+          return out("Ti sporgi sul pozzo. L'acqua nera è immobile. Da sotto, qualcuno bussa due volte, educatamente.");
         if (cmd.direction !== "DOWN")
           return out("Ti affacci dal parapetto. L'acqua nera è liscia come un vetro e ha l'aria di aspettare che qualcuno si tuffi.");
         const conSigillo = s.items.sigillo === "inventory";
         if (conSigillo) s.items.sigillo = "consumed";
-        const testo = finale(s, "tuffo");
+        const testo = (room.pozzo ? "Il pozzo, scopri, comunica con il fossato.\n\n" : "") + finale(s, "tuffo");
         return out(conSigillo ? testo.replace("\n\nFINE", "\nIl sigillo che avevi in tasca, invece, se lo sono tenuto. Da quella notte, intorno al castello, è tornato il vento.\n\nFINE") : testo);
       }
       let dir = cmd.direction;
-      if (!dir && t) dir = (Object.entries(room.exits).find(([d, e]) => usciteVisibili(s).includes(d as Direction) && ROOMS[e!.to] && matches(t, ROOMS[e!.to]!.names))?.[0] ?? null) as typeof dir;
+      if (!dir && t) dir = (Object.entries(room.exits).find(([d, e]) => usciteVisibili(s).includes(d as Direction) && ROOMS[e!.to] && matches(t, [...ROOMS[e!.to]!.names, ...(e!.names ?? [])]))?.[0] ?? null) as typeof dir;
       if (!dir) return out("Dove vuoi andare?", false);
       const exit = room.exits[dir];
       if (!exit || !usciteVisibili(s).includes(dir)) return out(`Non puoi andare verso ${DIR_IT[dir]}.`);
@@ -175,6 +184,10 @@ export function step(prev: GameState, cmd: Command): StepResult {
       s.room = exit.to;
       const first = !s.visited.includes(exit.to);
       if (first) s.visited.push(exit.to);
+      if (ROOMS[s.room]!.pozzo && s.flags.lanterna_accesa) {
+        s.oil -= SPRUZZO;
+        return out(`${describeRoom(s)}\n\nQualcosa si muove sott'acqua e uno spruzzo colpisce la lanterna: la fiamma vacilla e un po' d'olio va perso.`);
+      }
       return out(describeRoom(s));
     }
     case "TAKE": {
@@ -210,6 +223,8 @@ export function step(prev: GameState, cmd: Command): StepResult {
         return out("Gradini stretti e consumati, che scendono verso la cripta. Qualcuno li ha usati spesso.");
       const libro = trovaLibro(s, t);
       if (libro) return out(`${ITEMS[libro]!.name}. ${ITEMS[libro]!.text}`);
+      if (room.pozzo && matches(t, [...ACQUA, "pozzo"]))
+        return out("L'acqua arriva fino all'orlo e non riflette la lanterna. In compenso riflette te, con un attimo di ritardo.");
       const id = findItem(s, t, "any");
       if (id) {
         let extra = "";
@@ -312,6 +327,7 @@ function useCmd(s: GameState, t: string | null, on: string | null, out: (x: stri
     if (!has("lanterna")) return out("Non hai niente da accendere.");
     if (!has("acciarino")) return out("Ti serve qualcosa per accenderla.");
     if (s.flags.lanterna_accesa) return out("La lanterna è già accesa.");
+    if (s.oil <= 0) return out("Lo stoppino è asciutto: nella lanterna non c'è più olio.");
     s.flags.lanterna_accesa = true;
     return out("Batti l'acciarino. Alla terza scintilla lo stoppino prende fuoco: la lanterna arde di una luce gialla e ferma.");
   }

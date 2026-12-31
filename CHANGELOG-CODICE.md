@@ -2,6 +2,13 @@
 Engine, parser, app e strumenti. Formato: Keep a Changelog. SemVer: MAJOR cambia il contratto JSON o lo schema del salvataggio.
 I contenuti del gioco hanno un flusso separato in CHANGELOG-STORIA.md.
 
+## [0.18.0] — 2026-12-31
+### Aggiunto
+- Regole per gli ambienti sotterranei: buio, umidità, pozzi. Al buio si può riaccendere la lanterna, oltre che risalire.
+- SR-057 – SR-061, fra cui una verifica della geometria del labirinto. Totale 64 test unitari.
+### Corretto
+- La lanterna senza olio non si riaccende più per un turno.
+
 ## [0.17.0] — 2026-12-31
 ### Aggiunto
 - Leggere e sfogliare: li decide il verbo usato da chi gioca, qualunque cosa risponda il modello. Il contratto non cambia.

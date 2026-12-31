@@ -7,11 +7,14 @@ import type { Command } from "../types.js";
 const c = (action: Command["action"], target: string | null = null, direction: Command["direction"] = null, on?: string): Command =>
   ({ action, target, direction, parameters: on ? { on } : {}, confidence: 0.95 });
 
+/** From the hall down through the labyrinth: the right way draws the letter P. */
+const P_PATH: Command[] = (["DOWN", "NORTH", "NORTH", "EAST", "EAST", "SOUTH", "WEST"] as const).map(d => c("MOVE", null, d));
+
 const WALKTHROUGH: Command[] = [
   c("MOVE", null, "NORTH"), c("MOVE", null, "EAST"), c("TAKE", "lanterna"), c("EXAMINE", "mangiatoia"), c("TAKE", "acciarino"),
   c("USE", "acciarino", null, "lanterna"), c("MOVE", null, "WEST"), c("MOVE", null, "WEST"), c("EXAMINE", "altare"),
   c("TAKE", "chiave"), c("MOVE", null, "EAST"), c("MOVE", null, "NORTH"), c("USE", "chiave", null, "porta"),
-  c("MOVE", null, "UP"), c("TAKE", "sigillo"), c("MOVE", null, "DOWN"), c("MOVE", null, "DOWN"), c("USE", "sigillo", null, "sarcofago"),
+  c("MOVE", null, "UP"), c("TAKE", "sigillo"), c("MOVE", null, "DOWN"), ...P_PATH, c("USE", "sigillo", null, "sarcofago"),
 ];
 
 test("SR-001 contract: rejects a direction outside the enum (e.g. the typo SOUUH)", () => {
@@ -62,7 +65,7 @@ test("SR-020 oil burns while the lantern is lit and the flame dies at zero", () 
   assert.equal(s.flags.lanterna_accesa, false);
 });
 test("SR-021 in the dark crypt the only way is up", () => {
-  let s = replay([...LIGHT_LANTERN, c("MOVE", null, "WEST"), c("MOVE", null, "NORTH"), c("MOVE", null, "DOWN")]);
+  let s = replay([...LIGHT_LANTERN, c("MOVE", null, "WEST"), c("MOVE", null, "NORTH"), ...P_PATH]);
   assert.equal(s.room, "cripta");
   s = { ...s, flags: { ...s.flags, lanterna_accesa: false }, oil: 0 };
   assert.match(step(s, c("EXAMINE", "sarcofago")).text, /buio/i);
@@ -82,7 +85,7 @@ test("SR-023 three observed clues unmask the seneschal", () => {
   const unaware = replay(base);
   assert.equal(insight(unaware), 2);
   assert.match(step(unaware, c("TALK", "siniscalco")).text, /pietra più dura del tempo/);
-  const informed = replay([...base, c("MOVE", null, "DOWN"), c("EXAMINE", "sarcofago"), c("MOVE", null, "UP")]);
+  const informed = replay([...base, ...P_PATH, c("EXAMINE", "sarcofago"), c("MOVE", null, "UP")]);
   assert.equal(insight(informed), 3);
   assert.match(step(informed, c("TALK", "siniscalco")).text, /versavo io da bere/);
 });
@@ -130,7 +133,7 @@ test("SR-029 on the bridge the seal without a destination hints instead of concl
 });
 
 const TO_CRYPT: Command[] = [...LIGHT_LANTERN, c("MOVE", null, "NORTH"), c("TAKE", "leva"), c("MOVE", null, "SOUTH"),
-  c("MOVE", null, "WEST"), c("MOVE", null, "NORTH"), c("MOVE", null, "DOWN")];
+  c("MOVE", null, "WEST"), c("MOVE", null, "NORTH"), ...P_PATH];
 
 test("SR-030 the forge is reachable from the stables and holds the lever and the warning", () => {
   const s = replay([...LIGHT_LANTERN, c("MOVE", null, "NORTH")]);
@@ -139,10 +142,10 @@ test("SR-030 the forge is reachable from the stables and holds the lever and the
   assert.match(step(s, c("EXAMINE", "scritta")).text, /NON TRATTIENE/);
 });
 test("SR-031 forcing the sarcophagus with the seal frees the count", () => {
-  const withSeal = [...LIGHT_LANTERN, c("MOVE", null, "NORTH"), c("TAKE", "leva"), c("MOVE", null, "SOUTH"),
+  const withSeal = [...LIGHT_LANTERN.slice(0, -1), c("MOVE", null, "NORTH"), c("TAKE", "leva"), c("MOVE", null, "SOUTH"),
     c("MOVE", null, "WEST"), c("MOVE", null, "WEST"), c("EXAMINE", "altare"), c("TAKE", "chiave"),
     c("MOVE", null, "EAST"), c("MOVE", null, "NORTH"), c("USE", "chiave", null, "porta"), c("MOVE", null, "UP"),
-    c("TAKE", "sigillo"), c("MOVE", null, "DOWN"), c("MOVE", null, "DOWN"), c("USE", "leva", null, "sarcofago")];
+    c("TAKE", "sigillo"), c("MOVE", null, "DOWN"), c("USE", "acciarino", null, "lanterna"), ...P_PATH, c("USE", "leva", null, "sarcofago")];
   assert.equal(replay(withSeal).ended, "liberato");
 });
 test("SR-032 forcing it without the seal is fatal", () => {

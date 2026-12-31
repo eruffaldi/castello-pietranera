@@ -41,7 +41,8 @@ The game is in beta: an update may alter or break an old save. The fingerprint d
 
 ## 4. World
 
-Nine rooms: bridge, courtyard, stables, forge, chapel, great hall, library, tower, crypt. A secret passage links library and crypt. The tower needs the iron key;
+Twenty-one rooms: bridge, courtyard, stables, forge, chapel, great hall, library, tower, crypt and the twelve rooms of the labyrinth.
+A secret passage links library and crypt, skipping the labyrinth. The tower needs the iron key;
 the crypt needs a lit lantern. The lantern starts with 25 turns of oil and burns one per turn while lit; the jar adds 25.
 
 Six clues: goblets, gravestone, letter, bound hands, engraving on the seal, page in the treatise. With three, the seneschal drops his mask
@@ -62,6 +63,22 @@ Looking at, smelling, touching or taking the food is harmless; each dish except 
 
 The library holds six oddly titled books. One hides the page that explains the seal: it is found by reading or leafing through the book
 (`USE` on `pagine`), or simply by taking it after eating the honey. Another opens the passage. Exits marked `hiddenBy` stay invisible until discovered.
+
+The labyrinth lies between the hall and the crypt. With north at the top, the right way (N, N, E, E, S, W) draws the P of Pietranera, as the
+engraving at the entrance suggests. The other branches are three useless rooms and three wells.
+
+```
+           well    bottles
+            |        |
+           fork -- gallery -- elbow -- well
+            |                   |
+ shoes -- straight  [CRYPT] -- descent
+            |                   |
+         entrance -- well     chair
+```
+
+Underground the lantern burns two units per turn and a well costs three more. In the dark the player can only climb back to the hall, refill
+or relight the lantern. The grate from the crypt to the hall opens only from inside. The ghost at the fork points north, towards a well.
 
 ## 5. User requirements
 
@@ -106,7 +123,7 @@ Verified by `npm test`. The test carries the same ID as the requirement.
 | SR-018 | The local model's output is constrained by the `Command` schema | UR-005 |
 | SR-019 | An empty or non-JSON local reply is an error handled by the cascade | UR-005 |
 | SR-020 | Oil burns while the lantern is lit; at zero the flame dies | UR-002 |
-| SR-021 | In the dark crypt the only possible action is to climb back | UR-006 |
+| SR-021 | In the dark, underground, one can only climb back or relight the lantern | UR-006 |
 | SR-022 | Each concluding action leads to its own ending | UR-002 |
 | SR-023 | Three observed clues change the seneschal's behaviour | UR-002 |
 | SR-024 | Putting out the lantern stops consumption; the jar refills it | UR-006 |
@@ -143,6 +160,11 @@ Verified by `npm test`. The test carries the same ID as the requirement.
 | SR-054 | One book opens a passage to the crypt, invisible until then and subject to the same light rule | UR-002, UR-006 |
 | SR-055 | Reading is decided by the player's verb, whatever the interpreter answers | UR-001 |
 | SR-056 | Adding items to the world does not flag existing saves as changed | UR-003 |
+| SR-057 | The labyrinth is a consistent grid, every way has a way back, and the right one draws a P | UR-002, UR-006 |
+| SR-058 | Underground oil burns twice as fast and wells waste some; the right way is feasible without the jar | UR-006 |
+| SR-059 | If the light dies underground the jar restores it, and the way out is always open | UR-006 |
+| SR-060 | The ghost at the fork gives a wrong direction, and admits it once unmasked | UR-002 |
+| SR-061 | Looking at a well is harmless; diving leads to the `tuffo` ending | UR-006 |
 
 ## 7. Interface requirements
 

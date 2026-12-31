@@ -1,6 +1,6 @@
 import type { Direction } from "./types.js";
 
-export interface Exit { to: string; lockedBy?: string; lockedText?: string; /** Invisibile finché il flag non è attivo. */ hiddenBy?: string; }
+export interface Exit { to: string; lockedBy?: string; lockedText?: string; /** Invisibile finché il flag non è attivo. */ hiddenBy?: string; /** Altri nomi con cui si può chiedere di andarci. */ names?: string[]; }
 export interface Scenery { names: string[]; text: string; reveals?: string; revealText?: string; clue?: string; }
 export interface Room {
   name: string;
@@ -9,6 +9,9 @@ export interface Room {
   exits: Partial<Record<Direction, Exit>>;
   scenery: Scenery[];
   npc?: string;
+  buio?: true;                     // sottoterra: senza luce si può solo risalire o riaccendere
+  umido?: true;                    // la fiamma consuma il doppio
+  pozzo?: true;                    // acqua: uno spruzzo costa olio, tuffarsi costa di più
 }
 /** Un libro della libreria: `chiavi` lo riconoscono dopo «libro», «trattato», «volume»; `pagina` si trova solo sfogliandolo. */
 export interface Libro { titolo: string; chiavi: string[]; pagina: string; }
@@ -16,7 +19,7 @@ export interface Item { name: string; names: string[]; text: string; start: stri
 export interface Npc { name: string; names: string[]; text: string; lines: string[]; unmasked: string[]; }
 
 /** Versione dei contenuti: mondo, testi, enigmi, finali (flusso separato dal codice). */
-export const STORY_VERSION = "1.5.0";
+export const STORY_VERSION = "1.6.0";
 
 export const START_ROOM = "ponte";
 /** Nomi dell'acqua del fossato: tuffarcisi è MOVE con uno di questi e direzione DOWN. */
@@ -41,6 +44,7 @@ export const LOW_CONFIDENCE = 0.5;
 export const EXIT_ROOM = "__uscita";      // oltre il ponte: fine della partita
 export const OIL_START = 25;              // turni di luce iniziali
 export const OIL_REFILL = 25;
+export const SPRUZZO = 3;                 // olio perso entrando in una stanza con il pozzo
 
 /** Indizi che, messi insieme, rivelano chi ha davvero stretto il patto. */
 export const CLUES = ["coppe", "lapide", "lettera", "mani", "incisione", "trattato"] as const;
@@ -103,6 +107,21 @@ export const NPCS: Record<string, Npc> = {
   },
 };
 
+/** Lo stesso fantasma, più in basso: sotto terra dà indicazioni, e sono sbagliate. */
+NPCS.siniscalco_sotto = {
+  name: NPCS.siniscalco!.name, names: NPCS.siniscalco!.names,
+  text: "È sempre lui, ma qui la livrea è bagnata fino al ginocchio. Tiene il braccio teso verso nord e non lo abbassa mai.",
+  lines: [
+    "«A nord, straniero. La tomba è sempre a nord: così il conte può guardare le sue terre.»",
+    "«A est? A est ci sono solo topi. Fidati di chi ha servito questa casa.»",
+    "«Ancora qui? L'olio non dura per sempre. A nord, ti dico.»",
+  ],
+  unmasked: [
+    "«E va bene. Da vivo versavo da bere, da morto do indicazioni sbagliate. Si lavora con quello che c'è.» Il braccio, però, resta puntato a nord.",
+    "«Va' dove vuoi. Tanto la pietra vuole sempre qualcuno.»",
+  ],
+};
+
 export const ROOMS: Record<string, Room> = {
   ponte: {
     name: "Ponte levatoio", names: ["ponte", "ponte levatoio", "ingresso"],
@@ -149,10 +168,10 @@ export const ROOMS: Record<string, Room> = {
   },
   sala: {
     name: "Sala grande", names: ["sala", "sala grande", "salone"],
-    text: "Un salone con un camino spento e un lungo tavolo apparecchiato per un banchetto mai finito. Una scala sale verso la torre, dietro una porta di quercia; un'altra scende verso la cripta. A ovest una porticina dà sulla libreria. A sud, il cortile.",
+    text: "Un salone con un camino spento e un lungo tavolo apparecchiato per un banchetto mai finito. Una scala sale verso la torre, dietro una porta di quercia; un'altra scende nei sotterranei, verso la cripta. A ovest una porticina dà sulla libreria. A sud, il cortile.",
     exits: { SOUTH: { to: "cortile" }, WEST: { to: "libreria" },
              UP: { to: "torre", lockedBy: "porta_torre_aperta", lockedText: "La porta di quercia della torre è chiusa a chiave." },
-             DOWN: { to: "cripta", lockedBy: "lanterna_accesa", lockedText: "Le scale scendono in un buio assoluto. Senza una luce non ti azzardi." } },
+             DOWN: { to: "imbocco", names: ["cripta"], lockedBy: "lanterna_accesa", lockedText: "Le scale scendono in un buio assoluto. Senza una luce non ti azzardi." } },
     scenery: [{ names: ["camino", "cenere"], text: "Cenere fredda. Qualcuno ha inciso nella pietra, in fretta: NON SCENDERE." },
               { names: ["coppe", "coppa", "tavolo", "tavola", "banchetto", "posti", "cibo", "piatti"], clue: "coppe",
                 text: "Un arrosto, del pane, del vino e una ciotola di miele. Un topo rinsecchito, che ha cenato per ultimo. Ogni coppa è ancora piena fino all'orlo: nessuno ha fatto in tempo a finire. Una sola è vuota e asciutta, al posto alla destra del capotavola." },
@@ -175,10 +194,101 @@ export const ROOMS: Record<string, Room> = {
                 revealText: "Nel cassetto, sotto la carta bianca, c'è una lettera mai spedita." },
               { names: ["feritoia", "finestra"], text: "Vedi la campagna intorno: niente si muove, nemmeno le fronde." }],
   },
+  // Il labirinto. Su una griglia con il nord in alto, la strada giusta disegna la P dei Pietranera:
+  //        pozzo_n  bottiglie
+  //           |        |
+  //        svolta - galleria - gomito - pozzo_e
+  //           |                  |
+  // scarpe - costola  [CRIPTA] - discesa
+  //           |                  |
+  //        imbocco - pozzo_s   sedia
+  imbocco: {
+    name: "Imbocco del labirinto", names: ["imbocco", "labirinto", "sotterranei", "sotterraneo"],
+    text: "In fondo alle scale cominciano le gallerie. L'aria è umida e la fiamma beve il doppio. Sul muro è incisa la P dei Pietranera, alta come un uomo. Si va a nord e a est; le scale risalgono alla sala.",
+    buio: true, umido: true,
+    exits: { NORTH: { to: "costola" }, EAST: { to: "pozzo_s" }, UP: { to: "sala" } },
+    scenery: [{ names: ["p", "lettera p", "muro", "incisione", "iniziale", "stemma"],
+                text: "Il solco è lucido, consumato da secoli di dita, e sempre nello stesso verso: si parte dal basso, si sale fino in cima, poi si gira intorno finché si torna quasi al punto di mezzo. Chi scendeva qui ripassava la lettera prima di incamminarsi." }],
+  },
+  costola: {
+    name: "Galleria dritta", names: ["galleria dritta"],
+    text: "Una galleria dritta come una colonna. Prosegue a nord; a ovest c'è un'apertura bassa; a sud si torna all'imbocco. A est solo muro.",
+    buio: true, umido: true,
+    exits: { NORTH: { to: "svolta" }, SOUTH: { to: "imbocco" }, WEST: { to: "scarpe" } },
+    scenery: [{ names: ["muro", "parete"], text: "Bussi sul muro a est. Suona vuoto: dall'altra parte c'è una stanza, ma di qui non si passa." }],
+  },
+  scarpe: {
+    name: "Stanza delle scarpe", names: ["stanza delle scarpe", "apertura"],
+    text: "Decine di scarpe spaiate, allineate con cura lungo le pareti. Nient'altro. Si esce da est.",
+    buio: true, umido: true,
+    exits: { EAST: { to: "costola" } },
+    scenery: [{ names: ["scarpe", "scarpa", "stivali"], text: "Tutte sinistre. L'ultima della fila è ancora bagnata." }],
+  },
+  svolta: {
+    name: "Svolta", names: ["svolta", "bivio"],
+    text: "La galleria finisce contro un bivio: si può andare a est o a nord. A sud si torna indietro. Una figura in livrea sbiadita ti aspetta a mezz'aria e, con molta cortesia, ti indica il nord.",
+    buio: true, umido: true,
+    exits: { NORTH: { to: "pozzo_n" }, EAST: { to: "galleria" }, SOUTH: { to: "costola" } },
+    scenery: [], npc: "siniscalco_sotto",
+  },
+  galleria: {
+    name: "Galleria alta", names: ["galleria", "galleria alta"],
+    text: "Il soffitto si alza e i passi fanno eco. La galleria continua a est; a nord c'è una nicchia profonda; a ovest si torna alla svolta.",
+    buio: true, umido: true,
+    exits: { EAST: { to: "gomito" }, NORTH: { to: "bottiglie" }, WEST: { to: "svolta" } },
+    scenery: [{ names: ["soffitto", "eco"], text: "L'eco ripete i tuoi passi. Uno in più, a essere precisi." }],
+  },
+  bottiglie: {
+    name: "Nicchia delle bottiglie", names: ["nicchia", "nicchia delle bottiglie"],
+    text: "Una cantina dimenticata: bottiglie vuote fino al soffitto. Si esce da sud.",
+    buio: true, umido: true,
+    exits: { SOUTH: { to: "galleria" } },
+    scenery: [{ names: ["bottiglie", "bottiglia", "etichetta", "etichette"], text: "Su ogni etichetta, la stessa grafia ordinata: «Riserva del siniscalco. Solo per gli ospiti». Sono tutte vuote, e gli ospiti devono essere stati parecchi." }],
+  },
+  gomito: {
+    name: "Gomito", names: ["gomito"],
+    text: "La galleria piega ad angolo: a sud scende, a est si allarga in qualcosa che gocciola. A ovest si torna indietro.",
+    buio: true, umido: true,
+    exits: { SOUTH: { to: "discesa" }, EAST: { to: "pozzo_e" }, WEST: { to: "galleria" } },
+    scenery: [],
+  },
+  discesa: {
+    name: "Discesa", names: ["discesa"],
+    text: "Il pavimento scende e l'aria si fa ferma. A ovest un arco di pietra nera; a sud una porticina; a nord si torna al gomito.",
+    buio: true, umido: true,
+    exits: { WEST: { to: "cripta" }, SOUTH: { to: "sedia" }, NORTH: { to: "gomito" } },
+    scenery: [{ names: ["arco", "pietra"], text: "Pietra nera, senza una goccia di umidità. Qui l'acqua non ha il permesso di arrivare." }],
+  },
+  sedia: {
+    name: "Stanza della sedia", names: ["stanza della sedia", "porticina"],
+    text: "Una sola sedia, rivolta verso il muro. Si esce da nord.",
+    buio: true, umido: true,
+    exits: { NORTH: { to: "discesa" } },
+    scenery: [{ names: ["sedia"], text: "Il sedile è consumato. Qualcuno ha aspettato qui il suo turno, molto a lungo, e poi deve essere stato chiamato." }],
+  },
+  pozzo_s: {
+    name: "Pozzo basso", names: ["pozzo", "pozzo basso"],
+    text: "La galleria finisce sull'orlo di un pozzo colmo di acqua nera. Non si prosegue. Si torna indietro a ovest.",
+    buio: true, umido: true, pozzo: true,
+    exits: { WEST: { to: "imbocco" } }, scenery: [],
+  },
+  pozzo_n: {
+    name: "Pozzo a nord", names: ["pozzo", "pozzo a nord"],
+    text: "Altro che tomba: un pozzo largo quanto la stanza, e acqua nera fino all'orlo. Non si prosegue. Si torna indietro a sud.",
+    buio: true, umido: true, pozzo: true,
+    exits: { SOUTH: { to: "svolta" } }, scenery: [],
+  },
+  pozzo_e: {
+    name: "Pozzo che gocciola", names: ["pozzo", "pozzo che gocciola"],
+    text: "Il gocciolio viene da qui: un pozzo di acqua nera che si riempie una goccia alla volta, da secoli. Non si prosegue. Si torna indietro a ovest.",
+    buio: true, umido: true, pozzo: true,
+    exits: { WEST: { to: "gomito" } }, scenery: [],
+  },
   cripta: {
     name: "Cripta", names: ["cripta"],
-    text: "Alla luce della lanterna, la cripta si rivela bassa e umida. Al centro, un sarcofago di pietra nera con un incavo sul coperchio. La scala risale verso la sala.",
-    exits: { UP: { to: "sala" }, WEST: { to: "libreria", hiddenBy: "passaggio" } },
+    text: "Alla luce della lanterna, la cripta si rivela bassa e umida. Al centro, un sarcofago di pietra nera con un incavo sul coperchio. A est si apre la galleria del labirinto. Una scala risale alla sala, dietro una grata che si apre solo da questa parte.",
+    buio: true,
+    exits: { EAST: { to: "discesa" }, UP: { to: "sala" }, WEST: { to: "libreria", hiddenBy: "passaggio" } },
     scenery: [{ names: ["sarcofago", "tomba", "coperchio", "incavo", "mani"], clue: "mani",
                 text: "Sul coperchio è scolpito il conte. Avvicinando la luce vedi ciò che da lontano sembrava devozione: le mani non sono giunte in preghiera, sono legate ai polsi. L'incavo tra loro ha la forma di un sigillo.\nIl coperchio poggia sulla cassa senza malta: un ferro robusto basterebbe a smuoverlo." }],
   },

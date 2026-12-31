@@ -47,8 +47,8 @@ test("SR-054 one book opens a secret passage to the crypt, hidden until then and
   assert.deepEqual(usciteVisibili(opened.state), ["EAST", "DOWN"]); assert.equal(say(opened.state, "giù").state.room, "libreria");
   const lit = play(...GET_LIGHT, "accendi la lanterna", "sfoglia cinquanta modi", "giù");
   assert.equal(lit.room, "cripta"); assert.equal(say(lit, "ovest").state.room, "libreria");
-  const mainStairs = play(...GET_LIGHT, "accendi la lanterna", "est", "giù");
-  assert.deepEqual(usciteVisibili(mainStairs), ["UP"]);
+  const mainStairs = play(...GET_LIGHT, "accendi la lanterna", "est", "giù", "nord", "nord", "est", "est", "sud", "ovest");
+  assert.equal(mainStairs.room, "cripta"); assert.deepEqual(usciteVisibili(mainStairs), ["EAST", "UP"]);
 });
 test("SR-055 reading is decided by the player's verb, not by the model, and works on anything", async () => {
   const model = async (_t: unknown, _s: unknown, raw: string) => ({ action: "EXAMINE", target: raw.includes("lapide") ? "lapide" : "libro delle pietre", direction: null, parameters: {}, confidence: 0.9, raw });
