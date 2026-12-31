@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/banner.svg" alt="Il Castello di Pietranera: un castello di notte davanti alla luna, con un fantasma che regge una lanterna" width="100%"></p>
+
 # Il Castello di Pietranera
 
 Avventura testuale ibrida: un LLM traduce il linguaggio naturale in comandi JSON (NLU Layer),
