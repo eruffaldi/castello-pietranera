@@ -99,6 +99,11 @@ await check("UI-004 exits in the last scene are links that move without an inter
   await start(page); await page.locator(".scene .exit", { hasText: "nord" }).click();
   assert.match(await scene(page), /^Cortile/); assert.equal(await page.evaluate(() => window.calls), 0);
   assert.equal(await page.locator(".turn:not(:last-child) .exit").count(), 0);
+  const site = await open(); await start(site);
+  for (const s of ["nord", "nord", "ovest"]) await say(site, s);
+  const exits = () => site.locator(".scene .exit").allTextContents();
+  assert.deepEqual(await exits(), ["est"]);                                  // a secret passage is not given away
+  await say(site, "prendi il libro delle porte"); assert.deepEqual(await exits(), ["est", "giù"]);
 });
 await check("UI-005 a game survives a reload and can be saved to and loaded from a file", async () => {
   const page = await open();

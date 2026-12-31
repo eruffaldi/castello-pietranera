@@ -2,6 +2,14 @@
 Engine, parser, app e strumenti. Formato: Keep a Changelog. SemVer: MAJOR cambia il contratto JSON o lo schema del salvataggio.
 I contenuti del gioco hanno un flusso separato in CHANGELOG-STORIA.md.
 
+## [0.17.0] — 2026-12-31
+### Aggiunto
+- Leggere e sfogliare: li decide il verbo usato da chi gioca, qualunque cosa risponda il modello. Il contratto non cambia.
+- Uscite nascoste fino alla scoperta, nel motore e nei collegamenti dell'interfaccia.
+- Quattro casi nel golden set e SR-051 – SR-056. Totale 59 test unitari.
+### Modificato
+- L'impronta dei salvataggi considera solo gli oggetti spostati: aggiungerne di nuovi non segnala più come cambiate le partite in corso.
+
 ## [0.16.0] — 2026-12-31
 ### Aggiunto
 - Mangiare, bere, assaggiare e brindare nelle regole e nei prompt: sono USE, il contratto dei comandi non cambia.

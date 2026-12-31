@@ -1,8 +1,8 @@
 // Engine Layer: FSM deterministica. Nessuna I/O, nessuna casualità.
-import { ACTIONS, DIRECTIONS, type Command, type Ending, type GameState, type StepResult } from "./types.js";
+import { ACTIONS, DIRECTIONS, type Command, type Direction, type Ending, type GameState, type StepResult } from "./types.js";
 import { ITEMS, NPCS, ROOMS, START_ROOM, LOW_CONFIDENCE, CLUES, EXIT_ROOM, ACQUA, TAVOLA, OIL_START, OIL_REFILL } from "./world.js";
 
-export const ENGINE_VERSION = "0.16.0";
+export const ENGINE_VERSION = "0.17.0";
 /** Data di rilascio di questa versione, mostrata nel gioco. */
 export const RELEASE_DATE = "2026-12-31";
 
@@ -55,13 +55,48 @@ function finale(s: GameState, ending: Ending): string {
   return EPILOGHI[ending](insight(s) >= 3);
 }
 
+/** Direzioni praticabili o bloccate, ma note al giocatore: i passaggi segreti compaiono solo dopo la scoperta. */
+export function usciteVisibili(s: GameState): Direction[] {
+  return (Object.entries(ROOMS[s.room]?.exits ?? {}) as [Direction, { hiddenBy?: string }][])
+    .filter(([, e]) => !e.hiddenBy || s.flags[e.hiddenBy]).map(([d]) => d);
+}
+
+const LIBRO_GENERICO = /^(?:libr[oi]|trattat[oi]|volum[ei]|titoli|scaffal[ei]|dorsi)$/;
+const titoli = (s: GameState) => Object.entries(ITEMS).filter(([id, i]) => i.libro && s.items[id] === "libreria").map(([, i]) => i.name).join(", ");
+
+/** Trova un libro a portata di mano dal titolo, da un suo pezzo o da «libro dei corvi». Se è generico vale l'unico che si ha in mano. */
+function trovaLibro(s: GameState, target: string): string | null {
+  const t = norm(target).replace(/[«»"]/g, ""), qui = Object.entries(ITEMS).filter(([id, i]) => i.libro && [s.room, "inventory"].includes(s.items[id]!));
+  if (/^(?:libro|trattato|volume)$/.test(t)) {
+    const inMano = qui.filter(([id]) => s.items[id] === "inventory");
+    return inMano.length === 1 ? inMano[0]![0] : null;
+  }
+  const parole = /^(?:libro|trattato|volume)\s/.test(t) ? t.split(/[\s']+/) : [];
+  return qui.find(([, i]) => matches(t, i.names) || (t.length >= 8 && norm(i.libro!.titolo).startsWith(t))
+    || (parole.length > 0 && i.libro!.chiavi.some(k => parole.includes(k))))?.[0] ?? null;
+}
+
+function apriPassaggio(s: GameState): string {
+  const titolo = ITEMS.libro_porte!.name;
+  if (s.flags.passaggio) return `${titolo} è fissato a un perno. Lo scaffale è già aperto: la scala scende verso la cripta.`;
+  s.flags.passaggio = true;
+  return `Tiri a te ${titolo}. Resiste, fa clic, e lo scaffale ruota su se stesso con un sospiro. Dietro, una scala stretta scende nel buio.\nÈ il modo numero cinquantuno.`;
+}
+
+function sfoglia(s: GameState, id: string): string {
+  if (id === "libro_porte") return apriPassaggio(s);
+  const i = ITEMS[id]!;
+  if (i.clue) s.flags[`clue_${i.clue}`] = true;
+  return `Sfogli ${i.name}. ${i.libro!.pagina}`;
+}
+
 function describeRoom(s: GameState): string {
   const r = ROOMS[s.room]!;
   const parts = [`${r.name}\n${r.text}`];
-  const here = Object.entries(s.items).filter(([, loc]) => loc === s.room).map(([id]) => ITEMS[id]!.name);
+  const here = Object.entries(s.items).filter(([id, loc]) => loc === s.room && !(ITEMS[id]!.libro && s.room === "libreria")).map(([id]) => ITEMS[id]!.name);
   if (here.length) parts.push(`Qui vedi: ${here.join(", ")}.`);
   if (r.npc) parts.push(`${cap(NPCS[r.npc]!.name)} è qui.`);
-  parts.push(`Uscite: ${Object.keys(r.exits).map(d => DIR_IT[d]).join(", ")}.`);
+  parts.push(`Uscite: ${usciteVisibili(s).map(d => DIR_IT[d]).join(", ")}.`);
   return parts.join("\n");
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -131,10 +166,10 @@ export function step(prev: GameState, cmd: Command): StepResult {
         return out(conSigillo ? testo.replace("\n\nFINE", "\nIl sigillo che avevi in tasca, invece, se lo sono tenuto. Da quella notte, intorno al castello, è tornato il vento.\n\nFINE") : testo);
       }
       let dir = cmd.direction;
-      if (!dir && t) dir = (Object.entries(room.exits).find(([, e]) => matches(t, ROOMS[e!.to]!.names))?.[0] ?? null) as typeof dir;
+      if (!dir && t) dir = (Object.entries(room.exits).find(([d, e]) => usciteVisibili(s).includes(d as Direction) && ROOMS[e!.to] && matches(t, ROOMS[e!.to]!.names))?.[0] ?? null) as typeof dir;
       if (!dir) return out("Dove vuoi andare?", false);
       const exit = room.exits[dir];
-      if (!exit) return out(`Non puoi andare verso ${DIR_IT[dir]}.`);
+      if (!exit || !usciteVisibili(s).includes(dir)) return out(`Non puoi andare verso ${DIR_IT[dir]}.`);
       if (exit.lockedBy && !s.flags[exit.lockedBy]) return out(exit.lockedText ?? "Il passaggio è bloccato.");
       if (exit.to === EXIT_ROOM) return out(finale(s, s.items.sigillo === "inventory" ? "fuga" : "abbandono"));
       s.room = exit.to;
@@ -144,6 +179,18 @@ export function step(prev: GameState, cmd: Command): StepResult {
     }
     case "TAKE": {
       if (!t) return out("Cosa vuoi prendere?", false);
+      if (s.room === "libreria" && LIBRO_GENERICO.test(norm(t))) return out(`Quale? Sugli scaffali restano ${titoli(s)}.`, false);
+      const libro = trovaLibro(s, t);
+      if (libro && s.items[libro] === "inventory") return out("Ce l'hai già.");
+      if (libro === "libro_porte") return out(apriPassaggio(s));
+      if (libro) {
+        s.items[libro] = "inventory";
+        const preso = `Prendi ${ITEMS[libro]!.name}.`;
+        if (libro !== "libro_pietre") return out(preso);
+        return out(s.flags.miele
+          ? `${preso} Sarà il miele, ma il libro ti si apre in mano alla pagina giusta.\n${sfoglia(s, libro)}`
+          : `${preso} Tra le pagine c'è qualcosa, ma sono duecento: bisognerebbe sfogliarlo.`);
+      }
       if (findItem(s, t, "inv")) return out("Ce l'hai già.");
       const id = findItem(s, t, "room");
       if (!id) {
@@ -157,6 +204,12 @@ export function step(prev: GameState, cmd: Command): StepResult {
     }
     case "EXAMINE": {
       if (!t) return out(describeRoom(s));
+      if (s.room === "libreria" && LIBRO_GENERICO.test(norm(t)) && !trovaLibro(s, t))
+        return out(titoli(s) ? `Sui dorsi leggi: ${titoli(s)}.` : "Gli scaffali sono vuoti.");
+      if (s.room === "libreria" && s.flags.passaggio && matches(t, ["passaggio", "scala", "passaggio segreto"]))
+        return out("Gradini stretti e consumati, che scendono verso la cripta. Qualcuno li ha usati spesso.");
+      const libro = trovaLibro(s, t);
+      if (libro) return out(`${ITEMS[libro]!.name}. ${ITEMS[libro]!.text}`);
       const id = findItem(s, t, "any");
       if (id) {
         let extra = "";
@@ -191,7 +244,18 @@ export function step(prev: GameState, cmd: Command): StepResult {
       const battute = insight(s) >= 3 ? npc.unmasked : npc.lines;
       return out(battute[Math.min(n, battute.length - 1)]!);
     }
-    case "USE": return useCmd(s, t, cmd.parameters.on ?? null, out);
+    case "USE": {
+      // Leggere e sfogliare arrivano come USE … on "pagine". Solo i libri vanno sfogliati: il resto basta guardarlo.
+      const pagine = cmd.parameters.on !== undefined && matches(String(cmd.parameters.on), ["pagine", "pagina"]);
+      const libro = t ? trovaLibro(s, t) : null;
+      if (libro && pagine) return out(sfoglia(s, libro));
+      if (libro && cmd.parameters.on === undefined)
+        return out(libro === "libro_porte" ? apriPassaggio(s) : `Apri ${ITEMS[libro]!.name} a caso e capiti su una pagina qualunque. Per trovarci qualcosa va sfogliato.`);
+      if (t && s.room === "libreria" && LIBRO_GENERICO.test(norm(t)) && !/^(?:titoli|dorsi|scaffal[ei])$/.test(norm(t)))
+        return out(`Quale? Sugli scaffali restano ${titoli(s)}.`, false);
+      if (pagine) return step(prev, { ...cmd, action: "EXAMINE", parameters: {} });
+    }
+    return useCmd(s, t, cmd.parameters.on ?? null, out);
   }
 }
 

@@ -3,10 +3,10 @@ import PROMPT from "../../prompt/nlu-prompt.md";
 import PROMPT_LOCALE from "../../prompt/nlu-local.md";
 import CHANGELOG_STORIA from "../../CHANGELOG-STORIA.md";
 import CHANGELOG_CODICE from "../../CHANGELOG-CODICE.md";
-import { ENGINE_VERSION, RELEASE_DATE, initialState, replay, step, validate } from "../engine.js";
+import { ENGINE_VERSION, RELEASE_DATE, initialState, replay, step, usciteVisibili, validate } from "../engine.js";
 import { parseWithCascade, type Attempt, type LlmCall, type Tier } from "../nlu.js";
 import { claudeAiLlm, FATAL_CODES, type SampleFn } from "../parsers/claudeai.js";
-import { ROOMS, STORY_VERSION } from "../world.js";
+import { STORY_VERSION } from "../world.js";
 import { linkCommand } from "../fastparse.js";
 import { parseRegole, regoleLlm } from "../parsers/regole.js";
 import { leggi, riassunto, sigilla, type Save } from "../salvataggio.js";
@@ -61,7 +61,7 @@ const DIR_IT: Record<string, string> = { NORTH: "nord", SOUTH: "sud", EAST: "est
 
 /** Nell'ultima scena le uscite sono collegamenti: un tocco, nessuna interpretazione, nessun costo. */
 function sceneNode(text: string, s: GameState, attivo: boolean): HTMLElement {
-  const uscite = Object.keys(ROOMS[s.room]?.exits ?? {}).map(d => [d, DIR_IT[d]!] as const);
+  const uscite = usciteVisibili(s).map(d => [d, DIR_IT[d]!] as const);
   if (!attivo || s.ended || !uscite.length) return el("p", "scene", text);
   const i = text.lastIndexOf("Uscite: ");                        // l'elenco dell'engine diventa cliccabile
   const p = el("p", "scene", (i < 0 ? text + "\n\n" : text.slice(0, i)) + "Uscite: ");

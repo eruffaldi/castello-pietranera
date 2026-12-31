@@ -1,7 +1,7 @@
 // Salvataggio della partita: il registro dei comandi più un'impronta dello stato, per accorgersi
 // se un aggiornamento del gioco fa andare diversamente una partita già giocata.
 import { ENGINE_VERSION, replay, validate } from "./engine.js";
-import { ROOMS, STORY_VERSION } from "./world.js";
+import { ITEMS, ROOMS, STORY_VERSION } from "./world.js";
 import type { Command, GameState } from "./types.js";
 
 export interface Save<M = unknown> {
@@ -14,10 +14,18 @@ export type EsitoLettura<M = unknown> =
   | { stato: "assente" | "illeggibile" }
   | { stato: "valida" | "cambiata"; save: Save<M> };
 
-/** Tutto ciò che conta della partita, in forma stabile. */
-export function impronta(s: GameState): string {
-  const ordina = (o: Record<string, unknown>) => Object.keys(o).sort().map(k => `${k}:${String(o[k])}`).join(",");
-  return [s.room, s.turn, s.oil, s.ended ?? "", ordina(s.items), ordina(s.flags), ordina(s.talk)].join("|");
+const ordina = (o: Record<string, unknown>) => Object.keys(o).sort().map(k => `${k}:${String(o[k])}`).join(",");
+const unisci = (s: GameState, items: Record<string, string>) => [s.room, s.turn, s.oil, s.ended ?? "", ordina(items), ordina(s.flags), ordina(s.talk)].join("|");
+const solo = (o: Record<string, string>, f: (k: string) => boolean) => Object.fromEntries(Object.entries(o).filter(([k]) => f(k)));
+
+/** Tutto ciò che conta della partita, in forma stabile. Solo gli oggetti spostati: aggiungerne di nuovi non cambia nulla. */
+export const impronta = (s: GameState): string => `2|${unisci(s, solo(s.items, k => s.items[k] !== ITEMS[k]?.start))}`;
+
+/** Confronto con l'impronta salvata; quelle fino alla 0.16 elencavano tutti gli oggetti allora esistenti. */
+function stessa(salvata: string, s: GameState): boolean {
+  if (salvata.startsWith("2|")) return salvata === impronta(s);
+  const allora = new Set((salvata.split("|")[4] ?? "").split(",").map(x => x.split(":")[0]));
+  return salvata === unisci(s, solo(s.items, k => allora.has(k)));
 }
 
 export function isSave(x: unknown): x is Save {
@@ -37,7 +45,7 @@ export function leggi<M>(testo: string | null): EsitoLettura<M> {
   try {
     const x: unknown = JSON.parse(testo);
     if (!isSave(x)) return { stato: "illeggibile" };
-    const uguale = x.impronta === undefined || x.impronta === impronta(replay(x.log));
+    const uguale = x.impronta === undefined || stessa(x.impronta, replay(x.log));
     return { stato: uguale ? "valida" : "cambiata", save: x as Save<M> };
   } catch { return { stato: "illeggibile" }; }
 }

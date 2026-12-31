@@ -1,6 +1,6 @@
 import type { Direction } from "./types.js";
 
-export interface Exit { to: string; lockedBy?: string; lockedText?: string; }
+export interface Exit { to: string; lockedBy?: string; lockedText?: string; /** Invisibile finché il flag non è attivo. */ hiddenBy?: string; }
 export interface Scenery { names: string[]; text: string; reveals?: string; revealText?: string; clue?: string; }
 export interface Room {
   name: string;
@@ -10,11 +10,13 @@ export interface Room {
   scenery: Scenery[];
   npc?: string;
 }
-export interface Item { name: string; names: string[]; text: string; start: string; clue?: string; needsLight?: boolean; }
+/** Un libro della libreria: `chiavi` lo riconoscono dopo «libro», «trattato», «volume»; `pagina` si trova solo sfogliandolo. */
+export interface Libro { titolo: string; chiavi: string[]; pagina: string; }
+export interface Item { name: string; names: string[]; text: string; start: string; clue?: string; needsLight?: boolean; libro?: Libro; }
 export interface Npc { name: string; names: string[]; text: string; lines: string[]; unmasked: string[]; }
 
 /** Versione dei contenuti: mondo, testi, enigmi, finali (flusso separato dal codice). */
-export const STORY_VERSION = "1.4.0";
+export const STORY_VERSION = "1.5.0";
 
 export const START_ROOM = "ponte";
 /** Nomi dell'acqua del fossato: tuffarcisi è MOVE con uno di questi e direzione DOWN. */
@@ -33,7 +35,7 @@ export const TAVOLA: Portata[] = [
     mangiata: "Spezzi il pane, che fa il rumore di una tegola, e ne mandi giù un pezzo. Il pane regge benissimo. Tu no." },
   { names: ["miele", "ciotola di miele", "ciotola"], sicura: true,
     text: "Una ciotola di miele, lucido e dorato come versato stamattina. È l'unica cosa sulla tavola che il tempo non ha toccato. Viene da chiedersi perché.",
-    mangiata: "Affondi un dito nel miele e lo assaggi. È buono come il primo giorno: il miele non sa invecchiare.\nSei sopravvissuto. Anzi, questo posto ti sembra perfino un pochino più allegro. Ma quanto miele hai mangiato? Sei un orso?" },
+    mangiata: "Affondi un dito nel miele e lo assaggi. È buono come il primo giorno: il miele non sa invecchiare.\nSei sopravvissuto. Anzi, questo posto ti sembra perfino un pochino più allegro. Ma quanto miele hai mangiato? Sei un orso?\nIn compenso hai la testa limpidissima." },
 ];
 export const LOW_CONFIDENCE = 0.5;
 export const EXIT_ROOM = "__uscita";      // oltre il ponte: fine della partita
@@ -41,7 +43,7 @@ export const OIL_START = 25;              // turni di luce iniziali
 export const OIL_REFILL = 25;
 
 /** Indizi che, messi insieme, rivelano chi ha davvero stretto il patto. */
-export const CLUES = ["coppe", "lapide", "lettera", "mani", "incisione"] as const;
+export const CLUES = ["coppe", "lapide", "lettera", "mani", "incisione", "trattato"] as const;
 export type Clue = (typeof CLUES)[number];
 
 export const ITEMS: Record<string, Item> = {
@@ -57,6 +59,29 @@ export const ITEMS: Record<string, Item> = {
     text: "Grafia del conte, interrotta a metà riga: «Sorella, non temo la pietra. Temo chi siede alla mia destra e mi versa da bere. Se questa lettera parte, è perché non ho più» — qui l'inchiostro finisce." },
   leva: { name: "una leva di ferro", names: ["leva", "leva di ferro", "ferro", "barra", "sbarra", "piede di porco"], start: "fucina",
     text: "Una barra di ferro forgiata a scalpello a un'estremità. Pesa, ed è l'unico attrezzo della fucina che nessuno ha portato via." },
+  libro_pietre: { name: "«Della buona educazione delle pietre»", names: ["educazione delle pietre", "buona educazione"], start: "libreria", clue: "trattato",
+    text: "Un trattato in cuoio grigio. Il titolo è serissimo. Tra le pagine deve esserci qualcosa: il volume non si chiude bene.",
+    libro: { titolo: "Della buona educazione delle pietre", chiavi: ["pietre", "pietra", "educazione"],
+      pagina: "Duecento pagine su come salutare un macigno senza offenderlo. Poi, a pagina 113, una mano diversa ha scritto fitto nel margine:\n«La pietra di casa tiene un ospite solo. Chi PONE il sigillo SERRA chi sta dentro, per sempre, e scioglie chi aspetta fuori. Chi lo tiene con sé, la pietra non lo trattiene.»" } },
+  libro_porte: { name: "«Cinquanta modi di aprire una porta senza toccarla»", names: ["cinquanta modi"], start: "libreria",
+    text: "Un volume sottile. È l'unico della fila senza polvere sul dorso, come se qualcuno lo tirasse fuori spesso.",
+    libro: { titolo: "Cinquanta modi di aprire una porta senza toccarla", chiavi: ["porte", "porta", "cinquanta", "modi"], pagina: "" } },
+  libro_corvo: { name: "«Il corvo: amico, nemico o contorno?»", names: ["corvo"], start: "libreria",
+    text: "In copertina un corvo guarda il lettore con aria preoccupata.",
+    libro: { titolo: "Il corvo: amico, nemico o contorno?", chiavi: ["corvo", "corvi"],
+      pagina: "L'autore propende per l'amicizia fino a pagina 40. Da pagina 41 ci sono le ricette." } },
+  libro_silenzio: { name: "«Trattato sul silenzio, volume secondo»", names: ["silenzio"], start: "libreria",
+    text: "Il sottotitolo precisa: «Il volume primo non si è fatto sentire».",
+    libro: { titolo: "Trattato sul silenzio, volume secondo", chiavi: ["silenzio", "secondo"],
+      pagina: "Trecento pagine bianche. In fondo, minuscolo: «Grazie per non aver chiesto»." } },
+  libro_zuppe: { name: "«Zuppe per assediati»", names: ["zuppe"], start: "libreria",
+    text: "La copertina è macchiata. Meglio non chiedersi di cosa.",
+    libro: { titolo: "Zuppe per assediati", chiavi: ["zuppe", "zuppa", "assediati"],
+      pagina: "Le ricette partono dalla cipolla e finiscono con gli stivali. Una nota a margine: «Quando tutto il resto è andato a male, il miele no. E schiarisce le idee meglio di una notte di sonno»." } },
+  libro_genealogia: { name: "«Genealogia dei Pietranera, con omissioni»", names: ["genealogia"], start: "libreria",
+    text: "Un albero genealogico rilegato. Alcuni rami sono stati potati con le forbici.",
+    libro: { titolo: "Genealogia dei Pietranera, con omissioni", chiavi: ["genealogia", "pietranera", "famiglia", "omissioni"],
+      pagina: "L'ultimo nome è Adalberto, senza eredi. Sotto, dove l'albero dovrebbe finire, qualcuno ha disegnato un rametto nuovo e ci ha scritto: «Vilmaro, della servitù. Per ora»." } },
   sigillo: { name: "un sigillo d'argento", names: ["sigillo", "sigillo d'argento", "sigillo argento"], start: "torre",
     text: "Un sigillo d'argento con lo stemma dei Pietranera: un corvo su una pietra spaccata. È freddo al tatto." },
 };
@@ -124,8 +149,8 @@ export const ROOMS: Record<string, Room> = {
   },
   sala: {
     name: "Sala grande", names: ["sala", "sala grande", "salone"],
-    text: "Un salone con un camino spento e un lungo tavolo apparecchiato per un banchetto mai finito. Una scala sale verso la torre, dietro una porta di quercia; un'altra scende verso la cripta. A sud, il cortile.",
-    exits: { SOUTH: { to: "cortile" },
+    text: "Un salone con un camino spento e un lungo tavolo apparecchiato per un banchetto mai finito. Una scala sale verso la torre, dietro una porta di quercia; un'altra scende verso la cripta. A ovest una porticina dà sulla libreria. A sud, il cortile.",
+    exits: { SOUTH: { to: "cortile" }, WEST: { to: "libreria" },
              UP: { to: "torre", lockedBy: "porta_torre_aperta", lockedText: "La porta di quercia della torre è chiusa a chiave." },
              DOWN: { to: "cripta", lockedBy: "lanterna_accesa", lockedText: "Le scale scendono in un buio assoluto. Senza una luce non ti azzardi." } },
     scenery: [{ names: ["camino", "cenere"], text: "Cenere fredda. Qualcuno ha inciso nella pietra, in fretta: NON SCENDERE." },
@@ -133,6 +158,14 @@ export const ROOMS: Record<string, Room> = {
                 text: "Un arrosto, del pane, del vino e una ciotola di miele. Un topo rinsecchito, che ha cenato per ultimo. Ogni coppa è ancora piena fino all'orlo: nessuno ha fatto in tempo a finire. Una sola è vuota e asciutta, al posto alla destra del capotavola." },
               { names: ["porta", "porta di quercia", "serratura"], text: "Quercia rinforzata con borchie. La serratura è grande, antica." }],
     npc: "siniscalco",
+  },
+  libreria: {
+    name: "Libreria", names: ["libreria", "biblioteca"],
+    text: "Scaffali fino al soffitto e un leggio vuoto. L'umidità si è mangiata quasi tutto: si sono salvati pochi libri, con i titoli ancora leggibili sui dorsi. La sala grande è a est.",
+    exits: { EAST: { to: "sala" },
+             DOWN: { to: "cripta", hiddenBy: "passaggio", lockedBy: "lanterna_accesa", lockedText: "Dietro lo scaffale la scala scende in un buio assoluto. Senza una luce non ti azzardi." } },
+    scenery: [{ names: ["leggio"], text: "Sul legno è rimasta l'impronta di un volume grosso, squadrato. Qualcuno lo consultava in piedi, di fretta." },
+              { names: ["passaggio", "scala", "passaggio segreto"], text: "Se c'è, non si vede." }],
   },
   torre: {
     name: "Torre", names: ["torre"],
@@ -145,7 +178,7 @@ export const ROOMS: Record<string, Room> = {
   cripta: {
     name: "Cripta", names: ["cripta"],
     text: "Alla luce della lanterna, la cripta si rivela bassa e umida. Al centro, un sarcofago di pietra nera con un incavo sul coperchio. La scala risale verso la sala.",
-    exits: { UP: { to: "sala" } },
+    exits: { UP: { to: "sala" }, WEST: { to: "libreria", hiddenBy: "passaggio" } },
     scenery: [{ names: ["sarcofago", "tomba", "coperchio", "incavo", "mani"], clue: "mani",
                 text: "Sul coperchio è scolpito il conte. Avvicinando la luce vedi ciò che da lontano sembrava devozione: le mani non sono giunte in preghiera, sono legate ai polsi. L'incavo tra loro ha la forma di un sigillo.\nIl coperchio poggia sulla cassa senza malta: un ferro robusto basterebbe a smuoverlo." }],
   },

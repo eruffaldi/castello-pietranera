@@ -11,4 +11,5 @@ raccolgo il pugnale -> {"action":"TAKE","target":"pugnale","direction":"NONE","o
 fruga nel baule -> {"action":"EXAMINE","target":"baule","direction":"NONE","on":""}
 chiedi al monaco -> {"action":"TALK","target":"monaco","direction":"NONE","on":""}
 taglio la corda con il pugnale -> {"action":"USE","target":"pugnale","direction":"NONE","on":"corda"}
+sfoglio il libro dei draghi -> {"action":"USE","target":"libro dei draghi","direction":"NONE","on":"pagine"}
 che ore sono -> {"action":"INVALID","target":"","direction":"NONE","on":""}

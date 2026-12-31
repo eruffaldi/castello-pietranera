@@ -13,16 +13,19 @@ const PREP = /^(?:(?:in cima|intorno|vicino|davanti|dietro|sotto|sopra|dentro|fu
 
 /** Dal complemento al solo sostantivo: niente preposizioni, articoli, avverbi o specificazioni («del conte»). */
 function nome(s: string): string | null {
-  const t = s.replace(AVVERBIO, " ").replace(/\s+/g, " ").trim()
-    .replace(PREP, "").replace(ARTICOLO, "").replace(/^retro (?:del|dello|della|dell')\s*/, "")
+  let t = s.replace(AVVERBIO, " ").replace(/\s+/g, " ").trim()
+    .replace(PREP, "").replace(ARTICOLO, "");
+  if (/^(?:libro|trattato|volume|genealogia|educazione|buona educazione)\s/.test(t)) return t;      // «libro dei corvi»: qui la specificazione è il titolo
+  t = t.replace(/^retro (?:del|dello|della|dell')\s*/, "")
     .replace(/\s+(?:del|dello|della|dei|degli|delle)\s.*$|\s+dell'.*$/, "").trim();
   return t || null;
 }
 
 const verbi = (elenco: string) => new RegExp(`^(?:${elenco})(?:\\s+(.*))?$`);
-const PRENDI = verbi("prend[io]|prendere|raccogli|raccolgo|raccogliere|afferr[ao]|pigli[ao]|recuper[ao]");
+const PRENDI = verbi("prend[io]|prendere|raccogli|raccolgo|raccogliere|afferr[ao]|pigli[ao]|recuper[ao]|tir[ao]|sfil[ao]|estra[ei]|estraggo");
+const LEGGI = verbi("legg[io]|leggere|sfogli[ao]|sfogliare");
 const PARLA = verbi("parl[ao]|parlare|chied[io]|chiedere|salut[ao]|interrog[ao]|domand[ao]|rispond[io]");
-const ESAMINA = verbi("esamin[ao]|esaminare|guard[ao]|guardare|osserv[ao]|legg[io]|leggere|frug[ao]|frugare|cerc[ao]|cercare|controll[ao]|ispezion[ao]|studi[ao]|perquisisc[io]|annus[ao]|odor[ao]|tocc[ao]");
+const ESAMINA = verbi("esamin[ao]|esaminare|guard[ao]|guardare|osserv[ao]|frug[ao]|frugare|cerc[ao]|cercare|controll[ao]|ispezion[ao]|studi[ao]|perquisisc[io]|annus[ao]|odor[ao]|tocc[ao]");
 const VAI = verbi("va|va'|vai|vado|andare|entr[ao]|torn[ao]|raggiung[io]|prosegu[io]|mi dirigo|mi avvicino|mi sporgo|mi affaccio|attravers[ao]");
 const SALI = verbi("sal[io]|salgo|salire"), SCENDI = verbi("scend[io]|scendere");
 const APRI = verbi("apr[io]|aprire|sblocc[ao]");
@@ -83,6 +86,7 @@ export function parseRegole(raw: string): Command {
     const resto = m[1] ?? "", dir = fastParse(resto);
     return dir?.action === "MOVE" ? { ...dir, raw } : cmd("MOVE", { target: nome(resto) });
   }
+  if ((m = LEGGI.exec(t))) return cmd("USE", { target: nome(m[1] ?? "") ?? "libro", on: "pagine" });
   if ((m = ESAMINA.exec(t))) return cmd("EXAMINE", { target: nome(m[1] ?? "") });
 
   const esegui = (r: RegExp) => { const x = r.exec(t); return x ? usa(x[1] ?? "") : null; };
@@ -91,6 +95,7 @@ export function parseRegole(raw: string): Command {
   if ((u = esegui(APRI))) return u.on ? cmd("USE", u)
     : /^(?:porta|portone|serratura)/.test(u.target ?? "") ? cmd("USE", { target: "chiave", on: u.target })
     : /^(?:sarcofago|tomba|coperchio|cassa)/.test(u.target ?? "") ? cmd("USE", { target: "leva", on: u.target })
+    : /^(?:libro|trattato|volume)/.test(u.target ?? "") ? cmd("USE", { target: u.target })
     : cmd("EXAMINE", { target: u.target });
   if ((u = esegui(FORZA))) return cmd("USE", u.on ? u : { target: "leva", on: u.target });
   if ((u = esegui(SCALDA))) return cmd("USE", u.on ? (/^(?:lanterna|fiamma|fuoco|lume)$/.test(u.target ?? "") ? { target: u.on, on: u.target } : u) : { target: u.target, on: "fiamma" });

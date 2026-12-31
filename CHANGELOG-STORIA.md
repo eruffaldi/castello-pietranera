@@ -2,6 +2,16 @@
 Mondo, testi, enigmi, finali. Versionamento indipendente dal codice: MINOR per contenuti nuovi,
 PATCH per ritocchi ai testi, MAJOR se cambia l'impianto narrativo.
 
+## [storia 1.5.0] — con codice 0.17.0
+### Aggiunto
+- La **libreria**, a ovest della sala grande: sei libri dai titoli improbabili, da «Zuppe per assediati» a «Il corvo: amico, nemico o contorno?».
+- Un trattato nasconde la pagina che dà senso all'incisione del sigillo e smentisce il consiglio del fantasma. È il sesto indizio.
+  Va letto o sfogliato: prenderlo, guardarlo o aprirlo a caso non basta.
+- Il miele rende sagaci: chi l'ha mangiato trova la pagina appena prende il libro. Un altro libro lo suggerisce.
+- Un passaggio segreto dalla libreria alla cripta. Un libro è di troppo.
+### Modificato
+- La sala grande ha un'uscita a ovest.
+
 ## [storia 1.4.0] — con codice 0.16.0
 ### Aggiunto
 - La tavola imbandita si può guardare, annusare, toccare e assaggiare: arrosto, pane, vino e una ciotola di miele.

@@ -28,3 +28,7 @@
 {"id": "g028", "raw": "assaggio il miele", "expected": {"action": "USE", "target": "miele", "direction": null, "parameters": {}}, "reviewed": false, "source": "seed"}
 {"id": "g029", "raw": "annuso il vino", "expected": {"action": "EXAMINE", "target": "vino", "direction": null, "parameters": {}}, "reviewed": false, "source": "seed"}
 {"id": "g030", "raw": "mangio un pezzo di pane", "expected": {"action": "USE", "target": "pane", "direction": null, "parameters": {}}, "reviewed": false, "source": "seed"}
+{"id": "g031", "raw": "sfoglio il libro delle pietre", "expected": {"action": "USE", "target": "libro delle pietre", "direction": null, "parameters": {"on": "pagine"}}, "reviewed": false, "source": "seed"}
+{"id": "g032", "raw": "leggi il trattato sul silenzio", "expected": {"action": "USE", "target": "trattato sul silenzio", "direction": null, "parameters": {"on": "pagine"}}, "reviewed": false, "source": "seed"}
+{"id": "g033", "raw": "prendo il libro dei corvi", "expected": {"action": "TAKE", "target": "libro dei corvi", "direction": null, "parameters": {}}, "reviewed": false, "source": "seed"}
+{"id": "g034", "raw": "guardo i libri", "expected": {"action": "EXAMINE", "target": "libri", "direction": null, "parameters": {}}, "reviewed": false, "source": "seed"}

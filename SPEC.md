@@ -41,10 +41,10 @@ The game is in beta: an update may alter or break an old save. The fingerprint d
 
 ## 4. World
 
-Eight rooms: bridge, courtyard, stables, forge, chapel, great hall, tower, crypt. The tower needs the iron key;
+Nine rooms: bridge, courtyard, stables, forge, chapel, great hall, library, tower, crypt. A secret passage links library and crypt. The tower needs the iron key;
 the crypt needs a lit lantern. The lantern starts with 25 turns of oil and burns one per turn while lit; the jar adds 25.
 
-Five clues: goblets, gravestone, letter, bound hands, engraving on the seal. With three, the seneschal drops his mask
+Six clues: goblets, gravestone, letter, bound hands, engraving on the seal, page in the treatise. With three, the seneschal drops his mask
 and the epilogue of the first two endings changes.
 
 | Ending | Trigger |
@@ -59,6 +59,9 @@ and the epilogue of the first two endings changes.
 | `banchetto` | Eat or drink from the table in the hall (`USE` of wine, roast or bread). The honey is safe |
 
 Looking at, smelling, touching or taking the food is harmless; each dish except the honey carries a warning.
+
+The library holds six oddly titled books. One hides the page that explains the seal: it is found by reading or leafing through the book
+(`USE` on `pagine`), or simply by taking it after eating the honey. Another opens the passage. Exits marked `hiddenBy` stay invisible until discovered.
 
 ## 5. User requirements
 
@@ -134,6 +137,12 @@ Verified by `npm test`. The test carries the same ID as the requirement.
 | SR-048 | Diving into the moat is fatal; approaching the water is not | UR-006 |
 | SR-049 | Eating or drinking from the banquet is fatal, except for the honey | UR-006 |
 | SR-050 | Looking at, smelling, touching or taking the food is harmless and warns; an unspecified meal asks what | UR-006 |
+| SR-051 | The library lists its books; vague requests ask which one; titles, parts of titles and "book of…" are understood | UR-001 |
+| SR-052 | The page in the treatise is found only by reading or leafing through it | UR-002 |
+| SR-053 | After the honey, taking the treatise is enough to find the page | UR-002 |
+| SR-054 | One book opens a passage to the crypt, invisible until then and subject to the same light rule | UR-002, UR-006 |
+| SR-055 | Reading is decided by the player's verb, whatever the interpreter answers | UR-001 |
+| SR-056 | Adding items to the world does not flag existing saves as changed | UR-003 |
 
 ## 7. Interface requirements
 
