@@ -10,7 +10,7 @@
     "eval": "node dist/eval.js",
     "build:web": "node scripts/build-web.mjs"
   },
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "devDependencies": {
     "@types/node": "^20.19.43",
     "esbuild": "^0.24.2",

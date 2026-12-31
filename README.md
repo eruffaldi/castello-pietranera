@@ -66,5 +66,15 @@ Rivedere i casi del golden set e impostare `"reviewed": true` prima di usarli co
 - `#dev` passa alla modalità SVILUPPO, `#gioca` torna a giocare (replay dal log).
 - `#salva` pubblica lo stato nell'artifact di salvataggio.
 
+## Licenza
+Copyright (C) 2026 Emanuele Ruffaldi.
+
+Codice, storia, testi e banner sono distribuiti con licenza **GNU AGPL v3** (`AGPL-3.0-only`), testo completo in
+[LICENSE](LICENSE). Puoi usare, modificare e ridistribuire il gioco, ma chi distribuisce una versione modificata,
+o la rende disponibile online, deve offrirne i sorgenti con la stessa licenza. Nessuna garanzia.
+
 ## Attribuzioni
-Nessuna dipendenza di runtime. Dev: TypeScript (Apache-2.0), @types/node (MIT).
+- Modello locale: WebLLM (Apache-2.0), caricato da CDN solo se lo attivi.
+- Font: EB Garamond, IM Fell English SC e IBM Plex Mono, caricati da Google Fonts; nel banner Lilita One e IBM Plex Mono,
+  convertiti in tracciati. Tutti con licenza SIL OFL 1.1.
+- Sviluppo: TypeScript (Apache-2.0), esbuild (MIT), @types/node (MIT).
