@@ -86,14 +86,14 @@ test("SR-033 risposta non JSON: si recupera l'oggetto invece di perdere il turno
   const conTesto = claudeAiLlm(fakeSample(async () => { throw { code: "invalid_json", text: 'ecco: {"action":"LOOK"}' }; }));
   assert.deepEqual(await conTesto("quick", "p", "r"), { action: "LOOK" });
   let chiamateTesto = 0;
-  const secondaChiamata = claudeAiLlm(fakeSample(
+  const senzaTesto = claudeAiLlm(fakeSample(
     async () => { throw { code: "invalid_json" }; },
     async () => { chiamateTesto++; return { text: '{"action":"MOVE"}' }; }));
-  assert.deepEqual(await secondaChiamata("quick", "p", "r"), { action: "MOVE" });
-  assert.equal(chiamateTesto, 1);
+  await assert.rejects(senzaTesto("quick", "p", "r"));
+  assert.equal(chiamateTesto, 0);                                // chi gioca non paga una seconda chiamata
   const inutile = claudeAiLlm(fakeSample(async () => { throw { code: "not_granted" }; }, async () => { chiamateTesto++; return { text: "{}" }; }));
   await assert.rejects(inutile("quick", "p", "r"));
-  assert.equal(chiamateTesto, 1);                                // sui codici fatali non si riprova
+  assert.equal(chiamateTesto, 0);                                // sui codici fatali non si riprova
 });
 
 import { buildMessages, webllmLlm, WEBLLM_MODELS } from "../parsers/webllm.js";

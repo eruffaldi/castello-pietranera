@@ -56,7 +56,41 @@ progress{flex-basis:100%;width:100%;height:.5rem}
 #evalout{font:.72rem/1.5 var(--mono);white-space:pre-wrap;background:var(--parch2);border:1px solid var(--rule);padding:.6rem;margin:.5rem 0 0;max-height:40vh;overflow:auto}
 #close{margin-top:1.1rem}
 [disabled]{opacity:.5}
-</style></head><body>
+#intro{display:none}
+body.intro{background:#0B0A10;display:block;overflow-y:auto}
+body.intro>header,body.intro>#log,body.intro>.bar{display:none}
+body.intro #intro{display:block;color:#E8D6B8;max-width:44rem;margin:0 auto;padding:0 0 2rem;--rule:#4E3B55;--gilt:#FFBE5C}
+#intro img{display:block;width:100%;height:auto}
+#intro .in{max-width:34rem;margin:0 auto;padding:.9rem 1.1rem 0}
+#intro p{margin:0 0 .9rem;line-height:1.5}
+#intro .autore{font-style:italic;color:#BA9686}
+#intro fieldset{margin:0;padding:.7rem 0 0}
+#intro legend{color:#FFBE5C;font-size:1.05rem}
+#intro .motore{display:grid;grid-template-columns:auto 1fr;gap:.1rem .7rem;align-items:center;border:1px solid var(--rule);border-radius:3px;padding:.55rem .8rem;margin:.5rem 0;cursor:pointer;line-height:1.35}
+#intro .motore:has(:checked){border-color:#FFBE5C;background:#221B2E}
+#intro .motore small{grid-column:2;color:#BA9686;font-size:.92rem}
+#intro .motore:has(:disabled){cursor:default;color:#8C7682}
+#intro .motore input{accent-color:#FFBE5C}
+#intro #gioca{display:block;width:100%;margin:1rem 0 1.1rem;padding:.6rem;font-size:1.2rem;background:#FFBE5C;color:#0B0A10;border-color:#FFBE5C}
+#intro a{color:#FFBE5C}
+#intro .link{font-size:.98rem;margin:0 0 .4rem}
+</style></head><body class="intro">
+<main id="intro">
+<img src="__BANNER__" width="1280" height="420" alt="Il Castello di Pietranera">
+<div class="in">
+<p>Una fortezza maledetta, un banchetto mai finito, sei finali. Scrivi in italiano quello che vuoi fare.</p>
+<p class="autore">di Emanuele Ruffaldi</p>
+<fieldset><legend>Chi interpreta le tue frasi?</legend>
+<label class="motore"><input type="radio" name="motore" value="regole"><span>Regole</span><small>Subito pronto, gratuito, capisce frasi semplici.</small></label>
+<label class="motore"><input type="radio" name="motore" value="claude"><span>Claude</span><small id="nota-claude">Capisce frasi libere. Consuma il tuo utilizzo di Claude; ti verrà chiesto il permesso.</small></label>
+<label class="motore"><input type="radio" name="motore" value="webllm"><span>Modello locale</span><small id="nota-webllm">Gira nel tuo browser. Da scaricare una volta, da 0,4 GB in su.</small></label>
+</fieldset>
+<button type="button" id="gioca">Gioca</button>
+<p class="link" id="link-claude" hidden><a href="https://claude.ai/artifact/UDZMSkidpgaXafz3ci53ow" target="_blank" rel="noopener">Gioca la versione con Claude</a> su claude.ai</p>
+<p class="link" id="link-pages" hidden><a href="https://eruffaldi.github.io/castello-pietranera/" target="_blank" rel="noopener">Versione su GitHub Pages</a>, per il modello locale</p>
+<p class="link"><a href="https://github.com/eruffaldi/castello-pietranera" target="_blank" rel="noopener">Sorgenti su GitHub</a>, licenza AGPL-3.0</p>
+</div>
+</main>
 <header><h1>Il Castello di Pietranera</h1><span id="state"></span><a id="repo" href="https://github.com/eruffaldi/castello-pietranera" target="_blank" rel="noopener">Sorgenti</a><button type="button" id="menu" aria-haspopup="dialog">Menu</button></header>
 <div id="log" aria-live="polite"></div>
 <div class="bar">
@@ -66,7 +100,7 @@ progress{flex-basis:100%;width:100%;height:.5rem}
 <dialog id="panel">
 <h2>Menu</h2>
 <p class="hint" id="ver"></p>
-<p class="hint">Software libero, licenza AGPL-3.0: <a href="https://github.com/eruffaldi/castello-pietranera" target="_blank" rel="noopener">sorgenti su GitHub</a>.</p>
+<p class="hint">Di Emanuele Ruffaldi. Software libero, licenza AGPL-3.0: <a href="https://github.com/eruffaldi/castello-pietranera" target="_blank" rel="noopener">sorgenti su GitHub</a>.</p>
 <fieldset><legend>Partita</legend>
 <div class="row">
 <button type="button" id="undo">Annulla mossa</button>

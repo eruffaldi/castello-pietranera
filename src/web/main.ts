@@ -106,9 +106,10 @@ form.addEventListener("submit", async ev => {
       input.value = ""; apply(c, null); status.textContent = ""; return;
     } catch { status.textContent = "JSON non leggibile."; return; }
   }
-  const { llm, tiers } = active();
   busy = true; input.disabled = true; status.textContent = "Interpreto…";
   try {
+    if (pref.backend === "claude" && !claudeParser) await claudePronto;   // il visualizzatore può rispondere in ritardo
+    const { llm, tiers } = active();
     const r = await parseWithCascade(raw, PROMPT, llm, tiers);
     if (r.tier === null) {
       const fatal = [...FATAL_CODES].find(code => r.attempts.some(a => (a.detail ?? "").includes(`${code}:`)));
@@ -216,21 +217,23 @@ $("menu").addEventListener("click", apriMenu);
 $("loadbtn").addEventListener("click", () => $<HTMLInputElement>("load").click());
 $("close").addEventListener("click", chiudiMenu);
 
-$("loadmodel").addEventListener("click", async ev => {
-  const btn = ev.currentTarget as HTMLButtonElement;
+async function caricaModello() {
+  const btn = $<HTMLButtonElement>("loadmodel");
   if (!webgpuAvailable()) { whyLocal.textContent = "Questo browser non espone WebGPU."; return; }
   btn.disabled = true; prog.hidden = false; whyLocal.textContent = "Avvio del download…";
   pref.model = modelId.value.trim(); pref.backend = "webllm"; savePref();
   try {
-    const engine = await loadEngine(pref.model, p => { prog.value = p.progress; whyLocal.textContent = p.text; });
+    const engine = await loadEngine(pref.model, p => { prog.value = p.progress; whyLocal.textContent = p.text; if (!busy) status.textContent = `Scarico il modello: ${Math.round(p.progress * 100)}%. Intanto interpretano le regole.`; });
     localParser = webllmLlm(engine);
     whyLocal.textContent = "Modello attivo. I pesi restano nella cache del browser.";
     prog.hidden = true; syncUi();
   } catch (e) {
     prog.hidden = true;
+    status.textContent = "Il modello locale non si è caricato: interpretano le regole. Dettagli nel Menu.";
     whyLocal.textContent = `Caricamento non riuscito: ${(e as Error).message}.${window.claude ? " Su claude.ai il download dei pesi è bloccato: gioca su GitHub Pages." : ""}`;
   } finally { btn.disabled = false; }
-});
+}
+$("loadmodel").addEventListener("click", () => void caricaModello());
 
 async function eseguiValutazione(btn: HTMLButtonElement) {
   const out = $("evalout");
@@ -283,10 +286,42 @@ syncUi();
 try { const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null"); save = isSave(s) ? s : fresh(); } catch { save = fresh(); }
 render();
 $("ver").textContent = `codice ${ENGINE_VERSION} — storia ${STORY_VERSION}`;
+
+// ---- Schermata iniziale: banner, autore, scelta del motore ----
+const motori = [...document.querySelectorAll<HTMLInputElement>('input[name="motore"]')];
+const motore = (v: Pref["backend"]) => motori.find(m => m.value === v)!;
+function disattiva(v: Pref["backend"], nota: string, perche: string) {
+  motore(v).disabled = true; $(nota).textContent = perche;
+  if (motore(v).checked) motore("regole").checked = true;
+}
+motore(pref.backend).checked = true;
+if (!window.claude) disattiva("claude", "nota-claude", "Disponibile nella versione su claude.ai.");
+if (window.claude) disattiva("webllm", "nota-webllm", "Disponibile nella versione su GitHub Pages.");
+else if (!webgpuAvailable()) disattiva("webllm", "nota-webllm", "Questo browser non ha WebGPU, che serve al modello.");
+$("link-claude").hidden = !!window.claude;
+$("link-pages").hidden = !window.claude;
+if (save.log.length > 1) $("gioca").textContent = "Continua la partita";
+$("gioca").addEventListener("click", () => {
+  pref.backend = motori.find(m => m.checked)!.value as Pref["backend"]; savePref();
+  document.body.classList.remove("intro");
+  render(); syncUi();
+  if (!touchDevice) input.focus();
+  if (pref.backend === "webllm" && !localParser) void caricaModello();
+});
+
+// Claude e download si attivano separatamente: l'attesa di uno non deve bloccare l'altro.
+const claudePronto: Promise<void> = (async () => {
+  if (!window.claude) return;
+  const ns = await window.claude.use("sample").catch(() => null) as SampleFn | null;
+  if (ns) { sampleNs = ns; claudeParser = claudeAiLlm(ns); }
+  else {
+    disattiva("claude", "nota-claude", "Non disponibile in questa vista: prova ad accedere a claude.ai.");
+    if (pref.backend === "claude" && !document.body.classList.contains("intro"))
+      status.textContent = "Claude non è disponibile in questa vista: interpretano le regole.";
+  }
+})();
 (async () => {
-  if (!window.claude) { $("dl").hidden = false; return; }        // fuori da claude.ai: regole o modello locale
-  const [sample, dl] = await Promise.all([window.claude.use("sample"), window.claude.use("downloads")]);
-  if (sample) { sampleNs = sample as SampleFn; claudeParser = claudeAiLlm(sampleNs); }
+  if (!window.claude) { $("dl").hidden = false; return; }        // pagina normale: download diretto dal browser
+  const dl = await window.claude.use("downloads").catch(() => null);
   if (dl) { downloads = dl as Downloads; $("dl").hidden = false; }
-  syncUi();
 })();

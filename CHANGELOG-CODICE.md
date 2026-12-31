@@ -2,6 +2,16 @@
 Engine, parser, app e strumenti. Formato: Keep a Changelog. SemVer: MAJOR cambia il contratto JSON o lo schema del salvataggio.
 I contenuti del gioco hanno un flusso separato in CHANGELOG-STORIA.md.
 
+## [0.11.0] — 2026-12-31
+### Aggiunto
+- Schermata iniziale con banner, autore e scelta del motore (regole, Claude, modello locale). Ricorda l'ultima scelta,
+  spiega perché un motore non è disponibile e rimanda alla versione su claude.ai o su GitHub Pages.
+- Scegliendo il modello locale il download parte subito; nel frattempo interpretano le regole.
+### Corretto
+- Su claude.ai il parser Claude non aspetta più la funzione di download, che poteva ritardarlo fino a dieci secondi.
+  Il primo comando attende che Claude sia pronto.
+- Una risposta senza JSON non provoca più una seconda chiamata a carico di chi gioca.
+
 ## [0.10.0] — 2026-12-31
 ### Aggiunto
 - Pubblicazione su GitHub Pages dalla cartella `docs/`: gioco in `index.html`, banco di prova in `banco.html`.

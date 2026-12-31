@@ -1,6 +1,6 @@
 <p align="center"><a href="https://eruffaldi.github.io/castello-pietranera/"><img src="docs/banner.png" alt="Il Castello di Pietranera: un castello di notte sotto la luna velata, con uno spettro che regge una lanterna" width="100%"></a></p>
 
-<p align="center"><a href="https://eruffaldi.github.io/castello-pietranera/"><b>Gioca nel browser</b></a></p>
+<p align="center"><a href="https://eruffaldi.github.io/castello-pietranera/"><b>Gioca nel browser</b></a> · <a href="https://claude.ai/artifact/UDZMSkidpgaXafz3ci53ow"><b>Versione con Claude</b></a></p>
 
 # Il Castello di Pietranera
 

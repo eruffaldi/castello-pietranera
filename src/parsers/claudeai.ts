@@ -51,9 +51,8 @@ export function claudeAiLlm(sample: SampleFn): LlmCall {
       const err = e as { code?: string; message?: string; text?: string };
       const code = err.code ?? "unknown";
       if (FATAL_CODES.has(code)) throw new SampleFailure(code, err.message ?? "");
-      // Il modello ha risposto, ma non con JSON puro: si recupera invece di sprecare il turno.
-      const grezzo = err.text ?? (await sample(input, opts).then(r => r.text).catch(() => ""));
-      const estratto = grezzo ? estraiJson(grezzo) : null;
+      // Il modello ha risposto, ma non con JSON puro: si recupera dal testo già ricevuto, senza una seconda chiamata.
+      const estratto = err.text ? estraiJson(err.text) : null;
       if (estratto) return estratto;
       throw new SampleFailure(code, err.message ?? "");
     }
