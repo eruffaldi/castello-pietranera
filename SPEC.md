@@ -45,6 +45,10 @@
 | SR-030 | La fucina è raggiungibile e contiene la leva e l'avvertimento | SR-030 |
 | SR-031 | Forzare il sarcofago con il sigillo libera il conte | SR-031 |
 | SR-032 | Forzarlo senza sigillo conclude la partita con la morte | SR-032 |
+| SR-034 | Con le sole regole si raggiungono tutti i finali scrivendo in italiano | SR-034 |
+| SR-035 | Le regole coprono indizi, olio e dialogo | SR-035 |
+| SR-036 | Un gesto distruttivo senza luogo non conclude la partita; le frasi estranee sono INVALID | SR-036 |
+| SR-037 | Le regole risolvono almeno il 90% del golden set | SR-037 |
 
 ## Rischi e mitigazioni
 | Rischio | Mitigazione |

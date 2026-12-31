@@ -1,6 +1,9 @@
 <!doctype html><html lang="it"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Il Castello di Pietranera</title>
+<meta name="description" content="Avventura testuale dark fantasy: scrivi in italiano cosa fare, un motore deterministico decide cosa accade.">
+<meta property="og:title" content="Il Castello di Pietranera"><meta property="og:type" content="website">
+<meta property="og:image" content="https://eruffaldi.github.io/castello-pietranera/banner.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=IM+Fell+English+SC&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
 <style>
@@ -14,7 +17,8 @@ html,body{height:100%;margin:0}
 body{background:var(--parch);color:var(--ink);font:1.2rem/1.75 var(--serif);display:flex;flex-direction:column}
 header{display:flex;align-items:center;gap:1rem;padding:.5rem .9rem;color:var(--ink2)}
 h1{font:400 1rem/1 var(--display);margin:0;letter-spacing:.02em;color:var(--ink2);font-weight:400}
-#menu{margin-left:auto}
+#repo{margin-left:auto;color:var(--ink2);font-size:.9rem}
+#panel a{color:var(--rubric)}
 #log{flex:1;overflow-y:auto;padding:.5rem 1.1rem 2.5rem}
 .turn{max-width:34rem;margin:0 auto 1.6rem}
 .you{margin:0 0 .5rem;font-style:italic;color:var(--rubric);font-size:1.05rem}
@@ -53,7 +57,7 @@ progress{flex-basis:100%;width:100%;height:.5rem}
 #close{margin-top:1.1rem}
 [disabled]{opacity:.5}
 </style></head><body>
-<header><h1>Il Castello di Pietranera</h1><span id="state"></span><button type="button" id="menu" aria-haspopup="dialog">Menu</button></header>
+<header><h1>Il Castello di Pietranera</h1><span id="state"></span><a id="repo" href="https://github.com/eruffaldi/castello-pietranera" target="_blank" rel="noopener">Sorgenti</a><button type="button" id="menu" aria-haspopup="dialog">Menu</button></header>
 <div id="log" aria-live="polite"></div>
 <div class="bar">
 <form id="form" autocomplete="off"><input id="cmd" aria-label="Cosa fai?" placeholder="cosa fai?" enterkeyhint="send"><button type="submit" id="send">Invia</button></form>
@@ -62,6 +66,7 @@ progress{flex-basis:100%;width:100%;height:.5rem}
 <dialog id="panel">
 <h2>Menu</h2>
 <p class="hint" id="ver"></p>
+<p class="hint">Software libero, licenza AGPL-3.0: <a href="https://github.com/eruffaldi/castello-pietranera" target="_blank" rel="noopener">sorgenti su GitHub</a>.</p>
 <fieldset><legend>Partita</legend>
 <div class="row">
 <button type="button" id="undo">Annulla mossa</button>
@@ -73,7 +78,8 @@ progress{flex-basis:100%;width:100%;height:.5rem}
 </fieldset>
 <fieldset><legend>Parser</legend>
 <p class="hint">Chi interpreta le frasi. Spostamenti e comandi elementari non passano mai di qui.</p>
-<label><input type="radio" name="backend" value="claude" checked> Claude su claude.ai
+<label><input type="radio" name="backend" value="regole"> Regole: immediato, nessun modello</label>
+<label><input type="radio" name="backend" value="claude"> Claude su claude.ai
 <select id="tier"><option value="quick">modello leggero</option><option value="default">modello standard</option></select></label>
 <p class="why" id="why-claude"></p>
 <div class="row"><button type="button" id="diag">Prova la connessione a Claude</button></div>

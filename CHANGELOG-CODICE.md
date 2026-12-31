@@ -2,6 +2,20 @@
 Engine, parser, app e strumenti. Formato: Keep a Changelog. SemVer: MAJOR cambia il contratto JSON o lo schema del salvataggio.
 I contenuti del gioco hanno un flusso separato in CHANGELOG-STORIA.md.
 
+## [0.10.0] — 2026-12-31
+### Aggiunto
+- Pubblicazione su GitHub Pages dalla cartella `docs/`: gioco in `index.html`, banco di prova in `banco.html`.
+- Interprete a regole (`src/parsers/regole.ts`): riconosce i verbi del gioco senza modello né rete, conosce la lingua e
+  non il mondo. È il predefinito fuori da claude.ai e la riserva quando Claude o il modello locale non rispondono.
+- Collegamento ai sorgenti nell'intestazione e nel menu; licenza AGPL-3.0.
+- Download del salvataggio anche fuori da claude.ai.
+- Banner del README ridisegnato: cupo, con retino ordinato. Lo genera `scripts/banner.py`.
+- SR-034 – SR-037. Totale 40 test.
+### Modificato
+- La build scrive in `docs/` invece che in `dist-web/`.
+### Note
+- I gesti distruttivi senza un luogo ("spezzo il sigillo") chiedono di riformulare, per non chiudere la partita per errore.
+
 ## [0.9.3] — 2026-09-22
 ### Modificato
 - Versionamento separato in due flussi: `codice` (engine, parser, app, strumenti) e `storia`

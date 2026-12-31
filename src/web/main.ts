@@ -1,10 +1,11 @@
-// App standalone per claude.ai: engine nel browser, parser cieco via capability `sample`.
+// App web: engine nel browser; interprete a regole ovunque, Claude su claude.ai, modello locale via WebLLM.
 import PROMPT from "../../prompt/nlu-prompt.md";
 import { ENGINE_VERSION, initialState, replay, step, validate } from "../engine.js";
 import { parseWithCascade, type Attempt, type LlmCall, type Tier } from "../nlu.js";
 import { claudeAiLlm, FATAL_CODES, type SampleFn } from "../parsers/claudeai.js";
 import { ROOMS, STORY_VERSION } from "../world.js";
 import { linkCommand } from "../fastparse.js";
+import { parseRegole, regoleLlm } from "../parsers/regole.js";
 import type { Command, GameState } from "../types.js";
 
 interface Meta { tier: Tier | null; attempts: Attempt[]; }
@@ -106,18 +107,23 @@ form.addEventListener("submit", async ev => {
     } catch { status.textContent = "JSON non leggibile."; return; }
   }
   const { llm, tiers } = active();
-  if (!llm) { status.textContent = "Nessun parser attivo: scegline uno da Parser…, oppure inserisci un comando JSON."; return; }
   busy = true; input.disabled = true; status.textContent = "Interpreto…";
   try {
     const r = await parseWithCascade(raw, PROMPT, llm, tiers);
     if (r.tier === null) {
       const fatal = [...FATAL_CODES].find(code => r.attempts.some(a => (a.detail ?? "").includes(`${code}:`)));
       const ultimo = r.attempts[r.attempts.length - 1];
-      status.textContent = fatal ? COPY[fatal] ?? `Parser non disponibile (${fatal}).`
+      const motivo = fatal ? COPY[fatal] ?? `Parser non disponibile (${fatal}).`
         : `Il parser non ha risposto in modo utilizzabile (${ultimo?.outcome ?? "nessun tentativo"}: ${ultimo?.detail ?? "—"}).`;
+      const riserva = parseRegole(raw);                          // il turno non si perde: decidono le regole
+      status.textContent = `${motivo} Ho usato le regole.`;
+      input.value = "";
+      apply(riserva, { tier: "regole", attempts: r.attempts });
       return;
     }
-    input.value = ""; status.textContent = "";
+    input.value = "";
+    status.textContent = r.tier === "regole" && r.command.action === "INVALID"
+      ? "Prova con: esamina, prendi, usa … su …, apri, parla con …, inventario." : "";
     apply(r.command, { tier: r.tier, attempts: r.attempts });
   } finally {
     busy = false; input.disabled = false;
@@ -155,7 +161,13 @@ $("load").addEventListener("change", async e => {
   (e.target as HTMLInputElement).value = "";
 });
 $("dl").addEventListener("click", async () => {
-  if (!downloads) return;
+  if (!downloads) {                                              // pagina normale: download diretto dal browser
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(save, null, 2)], { type: "application/json" }));
+    a.download = `pietranera-partita-t${replay(save.log).turn}.json`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return;
+  }
   try { await downloads.save({ filename: `pietranera-partita-t${replay(save.log).turn}.json`, data: JSON.stringify(save, null, 2) }); }
   catch (e) { const code = (e as { code?: string }).code; if (code !== "declined") status.textContent = `Salvataggio non riuscito (${code ?? "errore"}).`; }
 });
@@ -168,9 +180,10 @@ import { loadEngine, webgpuAvailable } from "./webllm-loader.js";
 import { score, type GoldenCase, type Prediction } from "../evalcore.js";
 
 const PREF = "pietranera.parser";
-interface Pref { backend: "claude" | "webllm"; tier: Tier; model: string; }
-let pref: Pref = { backend: "claude", tier: "quick", model: WEBLLM_MODELS[0]!.id };
+interface Pref { backend: "regole" | "claude" | "webllm"; tier: Tier; model: string; }
+let pref: Pref = { backend: window.claude ? "claude" : "regole", tier: "quick", model: WEBLLM_MODELS[0]!.id };
 try { Object.assign(pref, JSON.parse(localStorage.getItem(PREF) ?? "{}") as Partial<Pref>); } catch { /* ignora */ }
+if (pref.backend === "claude" && !window.claude) pref.backend = "regole";
 const savePref = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch { /* ignora */ } };
 
 const panel = $<HTMLDialogElement>("panel"), modelSel = $<HTMLSelectElement>("model"),
@@ -178,18 +191,17 @@ const panel = $<HTMLDialogElement>("panel"), modelSel = $<HTMLSelectElement>("mo
   prog = $<HTMLProgressElement>("prog"), whyLocal = $("why-webllm"), whyClaude = $("why-claude");
 
 /** Parser attivo e catena di tier da usare. */
-function active(): { llm: LlmCall | null; tiers: Tier[] } {
-  if (pref.backend === "webllm") return { llm: localParser, tiers: ["local"] };
-  return { llm: claudeParser, tiers: pref.tier === "quick" ? ["quick", "default"] : ["default"] };
+function active(): { llm: LlmCall; tiers: Tier[] } {
+  if (pref.backend === "webllm" && localParser) return { llm: localParser, tiers: ["local"] };
+  if (pref.backend === "claude" && claudeParser) return { llm: claudeParser, tiers: pref.tier === "quick" ? ["quick", "default"] : ["default"] };
+  return { llm: regoleLlm, tiers: ["regole"] };                  // sempre disponibile
 }
 function syncUi() {
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name="backend"]')) r.checked = r.value === pref.backend;
   tierSel.value = pref.tier === "local" ? "quick" : pref.tier;
   modelId.value = pref.model;
-  const { llm } = active();
-  status.textContent = llm ? "" : pref.backend === "webllm"
-    ? "Modello locale non ancora attivo: aprilo da Parser…"
-    : "Parser Claude non disponibile in questa vista. Puoi inserire comandi JSON.";
+  status.textContent = pref.backend === "webllm" && !localParser
+    ? "Modello locale non ancora attivo: caricalo dal Menu. Intanto interpretano le regole." : "";
 }
 modelSel.replaceChildren(...WEBLLM_MODELS.map(m => new Option(`${m.label} (${m.size})`, m.id)));
 modelSel.value = WEBLLM_MODELS.some(m => m.id === pref.model) ? pref.model : "";
@@ -216,7 +228,7 @@ $("loadmodel").addEventListener("click", async ev => {
     prog.hidden = true; syncUi();
   } catch (e) {
     prog.hidden = true;
-    whyLocal.textContent = `Caricamento non riuscito: ${(e as Error).message}. Su claude.ai il download dei pesi è bloccato: scarica il file HTML e aprilo in locale.`;
+    whyLocal.textContent = `Caricamento non riuscito: ${(e as Error).message}.${window.claude ? " Su claude.ai il download dei pesi è bloccato: gioca su GitHub Pages." : ""}`;
   } finally { btn.disabled = false; }
 });
 
@@ -224,7 +236,6 @@ async function eseguiValutazione(btn: HTMLButtonElement) {
   const out = $("evalout");
   const { llm, tiers } = active();
   const golden = GOLDEN.split("\n").filter(l => l.trim()).map(l => JSON.parse(l) as GoldenCase);
-  if (!llm) { out.hidden = false; out.textContent = "Nessun parser attivo."; return; }
   btn.disabled = true; out.hidden = false;
   const preds: Prediction[] = [];
   for (const g of golden) {
@@ -264,7 +275,7 @@ conConferma($<HTMLButtonElement>("runeval"), "Confermi? Consuma il tuo utilizzo"
   () => void eseguiValutazione($<HTMLButtonElement>("runeval")));
 
 if (!webgpuAvailable()) whyLocal.textContent = "Questo browser non espone WebGPU: il modello locale non può girare.";
-else if (window.claude) whyLocal.textContent = "Su claude.ai il download dei pesi è bloccato: scarica il file HTML e aprilo in locale.";
+else if (window.claude) whyLocal.textContent = "Su claude.ai il download dei pesi è bloccato: usa la versione su GitHub Pages.";
 if (!window.claude) whyClaude.textContent = "Disponibile solo dentro claude.ai.";
 syncUi();
 
@@ -273,7 +284,7 @@ try { const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null"); save =
 render();
 $("ver").textContent = `codice ${ENGINE_VERSION} — storia ${STORY_VERSION}`;
 (async () => {
-  if (!window.claude) return;                                   // fuori da claude.ai resta il solo parser locale
+  if (!window.claude) { $("dl").hidden = false; return; }        // fuori da claude.ai: regole o modello locale
   const [sample, dl] = await Promise.all([window.claude.use("sample"), window.claude.use("downloads")]);
   if (sample) { sampleNs = sample as SampleFn; claudeParser = claudeAiLlm(sampleNs); }
   if (dl) { downloads = dl as Downloads; $("dl").hidden = false; }

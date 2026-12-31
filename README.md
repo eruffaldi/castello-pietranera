@@ -1,4 +1,6 @@
-<p align="center"><img src="assets/banner.svg" alt="Il Castello di Pietranera: un castello di notte davanti alla luna, con un fantasma che regge una lanterna" width="100%"></p>
+<p align="center"><a href="https://eruffaldi.github.io/castello-pietranera/"><img src="docs/banner.png" alt="Il Castello di Pietranera: un castello di notte sotto la luna velata, con uno spettro che regge una lanterna" width="100%"></a></p>
+
+<p align="center"><a href="https://eruffaldi.github.io/castello-pietranera/"><b>Gioca nel browser</b></a></p>
 
 # Il Castello di Pietranera
 
@@ -21,19 +23,19 @@ si consegnano i sorgenti in zip versionato con entrambe le versioni nel nome e s
     node dist/cli.js state save.json
 
 ## App web su claude.ai
-    npm run build:web      # genera dist-web/pietranera.html, da pubblicare con le capability sample e downloads
+    npm run build:web      # genera docs/index.html, da pubblicare con le capability sample e downloads
 
 ## Via rapida
 `src/fastparse.ts` risolve direzioni, `guarda` e `inventario` senza LLM; i bottoni delle uscite
 producono lo stesso comando. Tutto il resto passa dall'interprete semantico.
 
 ## Banco di prova del parser
-    npm run build:web      # produce anche dist-web/pietranera-bench.html
+    npm run build:web      # produce anche docs/banco.html
 Apri il file in locale: carica un modello, misura il golden set, esporta i risultati.
 La voce "prova a vuoto" verifica l'interfaccia senza scaricare pesi.
 
 ## Parser locale (WebLLM)
-Apri `dist-web/pietranera.html` dal tuo computer, menu Parser… → modello locale.
+Nella [versione online](https://eruffaldi.github.io/castello-pietranera/) o aprendo `docs/index.html`: Menu → Modello locale nel browser.
 Serve un browser con WebGPU; i pesi si scaricano una volta e restano nella cache del browser.
 Su claude.ai il download dei pesi è bloccato dalle regole della pagina pubblicata.
 
@@ -75,6 +77,5 @@ o la rende disponibile online, deve offrirne i sorgenti con la stessa licenza. N
 
 ## Attribuzioni
 - Modello locale: WebLLM (Apache-2.0), caricato da CDN solo se lo attivi.
-- Font: EB Garamond, IM Fell English SC e IBM Plex Mono, caricati da Google Fonts; nel banner Lilita One e IBM Plex Mono,
-  convertiti in tracciati. Tutti con licenza SIL OFL 1.1.
+- Font: EB Garamond, IM Fell English SC e IBM Plex Mono, caricati da Google Fonts; nel banner Pirata One e IBM Plex Mono. Tutti con licenza SIL OFL 1.1.
 - Sviluppo: TypeScript (Apache-2.0), esbuild (MIT), @types/node (MIT).

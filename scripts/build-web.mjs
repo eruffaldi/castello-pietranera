@@ -3,11 +3,11 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
 const PAGINE = [
-  { entry: "src/web/main.ts", shell: "src/web/index.html", out: "dist-web/pietranera.html" },
-  { entry: "src/web/bench.ts", shell: "src/web/bench.html", out: "dist-web/pietranera-bench.html" },
+  { entry: "src/web/main.ts", shell: "src/web/index.html", out: "docs/index.html" },
+  { entry: "src/web/bench.ts", shell: "src/web/bench.html", out: "docs/banco.html" },
 ];
 
-mkdirSync("dist-web", { recursive: true });
+mkdirSync("docs", { recursive: true });
 for (const { entry, shell, out } of PAGINE) {
   const r = await build({
     entryPoints: [entry], bundle: true, write: false, format: "iife",
