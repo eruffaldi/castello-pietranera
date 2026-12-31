@@ -11,7 +11,7 @@ const GET_SEAL = [...GET_LIGHT, "accendi la lanterna con l'acciarino", "torno ne
   "prendo la chiave di ferro", "est", "entro nella sala", "apro la porta con la chiave", "salgo in cima alla torre",
   "prendi il sigillo d'argento", "scendo"];
 
-test("SR-034 rules alone reach all seven endings from Italian sentences", () => {
+test("SR-034 rules alone reach all eight endings from Italian sentences", () => {
   const courtyard = [...GET_SEAL, "sud"], bridge = [...courtyard, "sud"];
   assert.equal(play([...GET_SEAL, "scendo nella cripta", "poso il sigillo nell'incavo"]).ended, "sigillo");
   assert.equal(play([...bridge, "getto il sigillo nel fossato"]).ended, "spezzato");
@@ -20,6 +20,10 @@ test("SR-034 rules alone reach all seven endings from Italian sentences", () => 
   assert.equal(play(["sud"]).ended, "abbandono");
   for (const dive of ["mi tuffo nell'acqua", "tuffati", "mi butto nel fossato", "salto nel fossato", "nuoto nell'acqua nera", "faccio il bagno"])
     assert.equal(play([dive]).ended, "tuffo", dive);
+  for (const meal of ["bevo il vino", "bevo dalla coppa", "mangio del pane", "assaggio un pezzo di arrosto", "bevi un sorso di vino dalla coppa", "brindo"])
+    assert.equal(play(["nord", "nord", meal]).ended, "banchetto", meal);
+  for (const safe of ["mangio", "bevo", "mangio il miele", "lecco un po' di miele", "annuso il vino", "tocco il pane", "prendo l'arrosto", "guardo la tavola"])
+    assert.equal(play(["nord", "nord", safe]).ended, null, safe);
   for (const safe of ["vado al fossato", "mi avvicino all'acqua", "guarda il fossato", "mi butto a terra", "salto"])
     assert.equal(play([safe]).ended, null, safe);
   const lever = [...GET_LIGHT, "accendo la lanterna", "vai nella fucina", "prendi la leva", "torna nelle stalle", "torno nel cortile"];

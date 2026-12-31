@@ -14,11 +14,27 @@ export interface Item { name: string; names: string[]; text: string; start: stri
 export interface Npc { name: string; names: string[]; text: string; lines: string[]; unmasked: string[]; }
 
 /** Versione dei contenuti: mondo, testi, enigmi, finali (flusso separato dal codice). */
-export const STORY_VERSION = "1.3.0";
+export const STORY_VERSION = "1.4.0";
 
 export const START_ROOM = "ponte";
 /** Nomi dell'acqua del fossato: tuffarcisi è MOVE con uno di questi e direzione DOWN. */
 export const ACQUA = ["fossato", "acqua", "acqua nera", "fossa"];
+/** Ciò che resta sulla tavola della sala. Guardare, annusare e toccare è innocuo e avverte; mangiare no, tranne il miele. */
+export interface Portata { names: string[]; text: string; mangiata: string; sicura?: boolean; }
+export const TAVOLA: Portata[] = [
+  { names: ["vino", "coppa di vino", "coppa", "coppe", "calice"],
+    text: "Rosso quasi nero, e non è calato di un dito in tutti questi anni. Avvicini il naso: sotto l'aceto c'è un odore di mandorla amara.",
+    mangiata: "Alzi la coppa alla salute di nessuno e bevi. Sa di mandorla amara, con un finale lungo. Il finale è il tuo." },
+  { names: ["arrosto", "carne", "arrosti"],
+    text: "Un arrosto che ha conservato la forma per pura ostinazione. Ha un luccichio bluastro che la carne, di solito, non ha.",
+    mangiata: "Stacchi un boccone di arrosto. Lui è durato secoli. Tu un po' meno." },
+  { names: ["pane", "pagnotta"],
+    text: "Una pagnotta dura come una tegola, velata di verde. Accanto c'è un topo rinsecchito, con una briciola ancora tra i denti.",
+    mangiata: "Spezzi il pane, che fa il rumore di una tegola, e ne mandi giù un pezzo. Il pane regge benissimo. Tu no." },
+  { names: ["miele", "ciotola di miele", "ciotola"], sicura: true,
+    text: "Una ciotola di miele, lucido e dorato come versato stamattina. È l'unica cosa sulla tavola che il tempo non ha toccato. Viene da chiedersi perché.",
+    mangiata: "Affondi un dito nel miele e lo assaggi. È buono come il primo giorno: il miele non sa invecchiare.\nSei sopravvissuto. Anzi, questo posto ti sembra perfino un pochino più allegro. Ma quanto miele hai mangiato? Sei un orso?" },
+];
 export const LOW_CONFIDENCE = 0.5;
 export const EXIT_ROOM = "__uscita";      // oltre il ponte: fine della partita
 export const OIL_START = 25;              // turni di luce iniziali
@@ -80,7 +96,7 @@ export const ROOMS: Record<string, Room> = {
     name: "Stalle", names: ["stalle", "stalla"],
     text: "Box vuoti, paglia marcita, finimenti appesi a chiodi arrugginiti. Una mangiatoia di legno corre lungo la parete. L'uscita è a ovest; a nord un passaggio basso porta alla fucina.",
     exits: { WEST: { to: "cortile" }, NORTH: { to: "fucina" } },
-    scenery: [{ names: ["mangiatoia"], text: "Legno scuro e fieno secco.", reveals: "acciarino",
+    scenery: [{ names: ["mangiatoia", "fieno"], text: "Legno scuro e fieno secco.", reveals: "acciarino",
                 revealText: "Frugando nel fieno trovi un acciarino avvolto in un panno cerato." },
               { names: ["paglia", "box"], text: "Paglia marcita, accatastata in un angolo.", reveals: "olio",
                 revealText: "Sotto la paglia, appoggiata alla parete, c'è una giara d'olio da lampada." },
@@ -113,8 +129,8 @@ export const ROOMS: Record<string, Room> = {
              UP: { to: "torre", lockedBy: "porta_torre_aperta", lockedText: "La porta di quercia della torre è chiusa a chiave." },
              DOWN: { to: "cripta", lockedBy: "lanterna_accesa", lockedText: "Le scale scendono in un buio assoluto. Senza una luce non ti azzardi." } },
     scenery: [{ names: ["camino", "cenere"], text: "Cenere fredda. Qualcuno ha inciso nella pietra, in fretta: NON SCENDERE." },
-              { names: ["coppe", "coppa", "tavolo", "banchetto", "posti"], clue: "coppe",
-                text: "Il cibo è polvere nei piatti e ogni coppa è ancora piena fino all'orlo: nessuno ha fatto in tempo a bere. Una sola è vuota e asciutta, al posto alla destra del capotavola." },
+              { names: ["coppe", "coppa", "tavolo", "tavola", "banchetto", "posti", "cibo", "piatti"], clue: "coppe",
+                text: "Un arrosto, del pane, del vino e una ciotola di miele. Un topo rinsecchito, che ha cenato per ultimo. Ogni coppa è ancora piena fino all'orlo: nessuno ha fatto in tempo a finire. Una sola è vuota e asciutta, al posto alla destra del capotavola." },
               { names: ["porta", "porta di quercia", "serratura"], text: "Quercia rinforzata con borchie. La serratura è grande, antica." }],
     npc: "siniscalco",
   },

@@ -165,3 +165,25 @@ test("SR-048 diving into the moat is a light-hearted death; approaching the wate
   const hall = replay([...LIGHT_LANTERN, c("MOVE", null, "WEST"), c("MOVE", null, "NORTH")]);
   assert.equal(step(hall, c("MOVE", "acqua", "DOWN")).state.room, "sala");   // never mistaken for the crypt stairs
 });
+
+const HALL: Command[] = [c("MOVE", null, "NORTH"), c("MOVE", null, "NORTH")];
+test("SR-049 eating or drinking from the banquet is fatal, except for the honey", () => {
+  const s = replay(HALL);
+  for (const food of ["vino", "coppa", "arrosto", "pane"]) assert.equal(step(s, c("USE", food)).state.ended, "banchetto", food);
+  const honey = step(s, c("USE", "miele"));
+  assert.equal(honey.state.ended, null); assert.match(honey.text, /Sei un orso\?/);
+  assert.match(step(honey.state, c("USE", "miele")).text, /smettere, orso/);
+  assert.equal(step(initialState(), c("USE", "vino")).state.ended, null);    // only where the table is
+});
+test("SR-050 looking, smelling, touching or taking from the banquet is harmless and gives warnings", () => {
+  const s = replay(HALL);
+  for (const [food, hint] of [["vino", /mandorla amara/], ["pane", /topo/], ["arrosto", /bluastro/], ["miele", /non ha toccato/]] as const) {
+    const r = step(s, c("EXAMINE", food));
+    assert.equal(r.state.ended, null); assert.match(r.text, hint);
+    assert.equal(step(s, c("TAKE", food)).state.ended, null);
+  }
+  assert.equal(step(s, c("EXAMINE", "coppe")).state.flags.clue_coppe, true);
+  const vague = step(s, c("USE", "cibo"));
+  assert.equal(vague.consumedTurn, false); assert.match(vague.text, /di preciso/);
+  assert.equal(replay([c("MOVE", null, "NORTH"), c("MOVE", null, "EAST"), c("EXAMINE", "fieno")]).items.acciarino, "stalle");
+});

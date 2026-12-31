@@ -2,6 +2,14 @@
 Mondo, testi, enigmi, finali. Versionamento indipendente dal codice: MINOR per contenuti nuovi,
 PATCH per ritocchi ai testi, MAJOR se cambia l'impianto narrativo.
 
+## [storia 1.4.0] — con codice 0.16.0
+### Aggiunto
+- La tavola imbandita si può guardare, annusare, toccare e assaggiare: arrosto, pane, vino e una ciotola di miele.
+- Ottavo finale, **banchetto**: chi mangia o beve si ferma a cena. Ogni portata avvelenata dà un segnale a chi la esamina prima.
+- Il miele è l'unica cosa sicura, e fa sembrare il castello un po' più allegro.
+### Modificato
+- Il fieno vale quanto la mangiatoia: frugare nell'uno o nell'altra porta allo stesso ritrovamento.
+
 ## [storia 1.3.0] — con codice 0.15.0
 ### Aggiunto
 - Settimo finale, **tuffo**: buttarsi nell'acqua nera del fossato. Una morte educata e mai chiarita. Con il sigillo in tasca

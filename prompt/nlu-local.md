@@ -1,5 +1,5 @@
 Traduci la frase del giocatore in un comando JSON. Non spiegare.
-action: LOOK guardarsi intorno; MOVE andare; TAKE prendere; USE usare, aprire, accendere, mettere, gettare, rompere, scaldare; EXAMINE guardare o frugare una cosa; TALK parlare; INVENTORY cosa ho; INVALID altro.
+action: LOOK guardarsi intorno; MOVE andare; TAKE prendere; USE usare, aprire, accendere, mettere, gettare, rompere, scaldare, mangiare, bere; EXAMINE guardare, annusare, toccare o frugare una cosa; TALK parlare; INVENTORY cosa ho; INVALID altro.
 target: il nome della cosa, senza articolo, oppure "".
 direction: solo per MOVE, altrimenti NONE.
 on: solo per USE, la cosa su cui si agisce, oppure "".

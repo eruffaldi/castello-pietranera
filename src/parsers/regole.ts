@@ -22,13 +22,15 @@ function nome(s: string): string | null {
 const verbi = (elenco: string) => new RegExp(`^(?:${elenco})(?:\\s+(.*))?$`);
 const PRENDI = verbi("prend[io]|prendere|raccogli|raccolgo|raccogliere|afferr[ao]|pigli[ao]|recuper[ao]");
 const PARLA = verbi("parl[ao]|parlare|chied[io]|chiedere|salut[ao]|interrog[ao]|domand[ao]|rispond[io]");
-const ESAMINA = verbi("esamin[ao]|esaminare|guard[ao]|guardare|osserv[ao]|legg[io]|leggere|frug[ao]|frugare|cerc[ao]|cercare|controll[ao]|ispezion[ao]|studi[ao]|perquisisc[io]|annus[ao]|tocc[ao]");
+const ESAMINA = verbi("esamin[ao]|esaminare|guard[ao]|guardare|osserv[ao]|legg[io]|leggere|frug[ao]|frugare|cerc[ao]|cercare|controll[ao]|ispezion[ao]|studi[ao]|perquisisc[io]|annus[ao]|odor[ao]|tocc[ao]");
 const VAI = verbi("va|va'|vai|vado|andare|entr[ao]|torn[ao]|raggiung[io]|prosegu[io]|mi dirigo|mi avvicino|mi sporgo|mi affaccio|attravers[ao]");
 const SALI = verbi("sal[io]|salgo|salire"), SCENDI = verbi("scend[io]|scendere");
 const APRI = verbi("apr[io]|aprire|sblocc[ao]");
 const FORZA = verbi("forz[ao]|sollev[ao]|smuov[io]|spost[ao]|scoperchi[ao]");
 const TUFFATI = /^(?:mi tuffo|tuffati|tuffarsi|tuffarmi|tuffo|fai un tuffo|faccio un tuffo|nuot[ao]|mi immergo|fai il bagno|faccio il bagno)(?:\s+(.*))?$/;
 const BUTTATI = /^(?:mi butto|buttati|mi getto|gettati|mi lancio|lanciati|salt[ao])\s+(.*)$/;
+const MANGIA = /^(?:mangi[ao]|mangiare|bev[io]|bere|assaggi[ao]|assaggiare|addent[ao]|morde?|mordo|mordi|lecc[ao]|gust[ao]|sorseggi[ao]|ingoi[ao]|divor[ao])(?:\s+(.*))?$/;
+const BRINDA = /^brind[ao](?:\s.*)?$/;
 const FAILEVA = verbi("faccio leva|fai leva|fare leva");
 const SCALDA = verbi("scald[ao]|riscald[ao]|bruci[ao]");
 const RIEMPI = verbi("riemp[io]|ricaric[ao]");
@@ -65,6 +67,13 @@ export function parseRegole(raw: string): Command {
   // Tuffarsi è un movimento verso il basso; «mi butto» lo è solo se si dice in quale acqua.
   if ((m = TUFFATI.exec(t))) return cmd("MOVE", { target: nome((m[1] ?? "").replace(/^giu\b\s*/, "")) ?? "acqua", direction: "DOWN" });
   if ((m = BUTTATI.exec(t)) && /^(?:acqua|fossato|fossa)/.test(nome(m[1]!) ?? "")) return cmd("MOVE", { target: nome(m[1]!), direction: "DOWN" });
+  // Mangiare e bere sono USE della portata; senza dire cosa, l'engine chiede.
+  if ((m = MANGIA.exec(t))) {
+    const cosa = (m[1] ?? "").replace(/^(?:un|una|qualche)\s*(?:po'?|sorso|pezzo|boccone|morso|fetta|cucchiaio|dito|goccio)\s+(?:di\s+|d')/, "")
+      .replace(/^(?:del|dello|della|dei|delle)\s+|^dell'/, "").replace(/\s+(?:da|dal|dalla|con|in|nel|nella|sul|sulla)\s.*$/, "");
+    return cmd("USE", { target: nome(cosa) ?? "cibo" });
+  }
+  if (BRINDA.test(t)) return cmd("USE", { target: "vino" });
   if ((m = FAILEVA.exec(t))) return cmd("USE", { target: "leva", on: nome(m[1] ?? "") });
   if ((m = PRENDI.exec(t))) return cmd("TAKE", { target: nome(m[1] ?? "") });
   if ((m = PARLA.exec(t))) return cmd("TALK", { target: nome((m[1] ?? "").replace(/\s+(?:di|su|dove|come|cosa|chi|perche)\s.*$/, "")) });

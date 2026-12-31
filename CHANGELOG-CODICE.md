@@ -2,6 +2,12 @@
 Engine, parser, app e strumenti. Formato: Keep a Changelog. SemVer: MAJOR cambia il contratto JSON o lo schema del salvataggio.
 I contenuti del gioco hanno un flusso separato in CHANGELOG-STORIA.md.
 
+## [0.16.0] — 2026-12-31
+### Aggiunto
+- Mangiare, bere, assaggiare e brindare nelle regole e nei prompt: sono USE, il contratto dei comandi non cambia.
+  Annusare e toccare restano EXAMINE.
+- Quattro casi nel golden set, SR-049 e SR-050. Totale 53 test unitari.
+
 ## [0.15.1] — 2026-12-31
 ### Aggiunto
 - Versione e data di rilascio sotto il nome dell'autore nella schermata iniziale, e nel Menu.

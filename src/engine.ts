@@ -1,8 +1,8 @@
 // Engine Layer: FSM deterministica. Nessuna I/O, nessuna casualità.
 import { ACTIONS, DIRECTIONS, type Command, type Ending, type GameState, type StepResult } from "./types.js";
-import { ITEMS, NPCS, ROOMS, START_ROOM, LOW_CONFIDENCE, CLUES, EXIT_ROOM, ACQUA, OIL_START, OIL_REFILL } from "./world.js";
+import { ITEMS, NPCS, ROOMS, START_ROOM, LOW_CONFIDENCE, CLUES, EXIT_ROOM, ACQUA, TAVOLA, OIL_START, OIL_REFILL } from "./world.js";
 
-export const ENGINE_VERSION = "0.15.1";
+export const ENGINE_VERSION = "0.16.0";
 /** Data di rilascio di questa versione, mostrata nel gioco. */
 export const RELEASE_DATE = "2026-12-31";
 
@@ -45,6 +45,7 @@ const EPILOGHI: Record<Ending, (sa: boolean) => string> = {
   liberato: () => "Infili la leva sotto il coperchio e spingi con tutto il peso. La pietra cede di un dito, poi scivola.\nQualcosa tira: la cassa vuole richiudersi su di te. Ma il sigillo che porti addosso è la chiave della casata, e finché sta fuori la pietra non può serrarsi su nessuno.\nDentro non c'è un corpo: c'è un uomo che apre gli occhi e respira come chi riemerge. In alto, un grido di stoffa e poi niente.\n\nRisalite insieme. Il conte non parla per tutto il tragitto, e sul ponte ti dice soltanto il tuo nome, che non gli avevi detto.\n\nFINE — hai aperto la pietra e sei rimasto fuori.",
   imprigionato: () => "Infili la leva sotto il coperchio e spingi. La pietra cede di un dito.\nDal bordo esce un freddo che non è aria. La leva ti si incolla alla mano, il coperchio scivola via e la cassa è vuota: il conte non è più lì da tempo, o forse non lo è mai stato.\nLa pietra vuole sempre qualcuno dentro. Il ferro apre, ma non trattiene.\nL'ultima cosa che senti, mentre la pietra si richiude, è un passo leggero sulle scale che sale verso la luce.\n\nFINE — il posto era libero, e lo hai preso tu.",
   tuffo: () => "Ti tuffi con uno stile che meriterebbe un pubblico.\nNessuno schizzo. Nessun cerchio. L'acqua nera ti accoglie con un educato «oh».\n\nLa mattina dopo, sul ponte, ci sono i tuoi stivali: asciutti, lucidati, con dentro un biglietto.\n«Ospite gradito. Tuffo: sette e mezzo. Si prega di non mandarne altri prima di cena.»\nLa grafia non è del conte. Non è nemmeno di Vilmaro. Al castello, sull'argomento, si cambia discorso.\n\nFINE — sei morto, ma nessuno sa dire esattamente di cosa.",
+  banchetto: () => "Ti siedi un momento, giusto il tempo di riprenderti. A tavola c'era ancora un posto libero. Adesso non più.\nQualcuno in livrea ti riempie la coppa fino all'orlo, con il gesto di chi l'ha fatto molte volte.\n«Finalmente un ospite che si ferma a cena.»\n\nFINE — il banchetto di San Martino ha un commensale in più.",
   fuga: () => "Attraversi il ponte con il sigillo in tasca.\nAlle tue spalle non succede niente: nessun crollo, nessun grido. Il castello aspetta, come ha sempre fatto.\nIl sigillo però pesa ogni giorno un po' di più, e di notte è freddo anche d'estate.\n\nFINE — te ne sei andato con il problema addosso.",
   abbandono: () => "Attraversi il ponte a mani vuote e non ti volti.\nPietranera resta dietro di te, intatta: un banchetto mai finito, un uomo legato sotto la pietra, un altro che aspetta il suo cambio.\nQualcun altro, un giorno, salirà quelle scale.\n\nFINE — hai lasciato tutto com'era.",
 };
@@ -146,6 +147,7 @@ export function step(prev: GameState, cmd: Command): StepResult {
       if (findItem(s, t, "inv")) return out("Ce l'hai già.");
       const id = findItem(s, t, "room");
       if (!id) {
+        if (s.room === "sala" && portata(t)) return out("Meglio lasciarlo sulla tavola. Portarsi via gli avanzi di un banchetto maledetto è da maleducati.");
         if (room.scenery.some(sc => matches(t, sc.names))) return out("Non è qualcosa che puoi portare via.");
         if (room.npc && matches(t, NPCS[room.npc]!.names)) return out("Le tue mani lo attraversano come nebbia.");
         return out("Non vedi niente del genere qui.");
@@ -166,6 +168,8 @@ export function step(prev: GameState, cmd: Command): StepResult {
         if (ITEMS[id]!.clue) s.flags[`clue_${ITEMS[id]!.clue}`] = true;
         return out(ITEMS[id]!.text + extra);
       }
+      const piatto = s.room === "sala" && !matches(t, ["coppa", "coppe"]) ? portata(t) : undefined;   // le coppe sono l'indizio
+      if (piatto) return out(piatto.text);
       const sc = room.scenery.find(x => matches(t, x.names));
       if (sc) {
         if (sc.clue) s.flags[`clue_${sc.clue}`] = true;
@@ -191,11 +195,24 @@ export function step(prev: GameState, cmd: Command): StepResult {
   }
 }
 
+const portata = (t: string) => TAVOLA.find(p => matches(t, p.names));
+
 function useCmd(s: GameState, t: string | null, on: string | null, out: (x: string, c?: boolean) => StepResult): StepResult {
   if (!t) return out("Cosa vuoi usare?", false);
   // Gli interpreti invertono spesso i due argomenti ("getta il sigillo nel fossato"): se l'oggetto
   // impugnato sta in `on`, si scambiano invece di rispondere che non lo possiedi.
   if (on !== null && !findItem(s, t, "inv") && findItem(s, on, "inv")) { const x = t; t = on; on = x; }
+  if (s.room === "sala" && !findItem(s, t, "inv")) {              // usare una portata è mangiarla o berla
+    if (matches(t, ["cibo", "banchetto", "tavola", "tavolo", "piatti"]))
+      return out("Che cosa, di preciso? Sulla tavola ci sono arrosto, pane, vino e una ciotola di miele.", false);
+    const p = portata(t);
+    if (p?.sicura) {
+      if (s.flags.miele) return out("Ancora? La ciotola è quasi vuota e il castello comincia a sembrarti accogliente. È il momento di smettere, orso.");
+      s.flags.miele = true;
+      return out(p.mangiata);
+    }
+    if (p) return out(`${p.mangiata}\n\n${finale(s, "banchetto")}`);
+  }
   const id = findItem(s, t, "inv");
   if (!id) return findItem(s, t, "room") ? out("Dovresti prima prenderlo.") : out("Non hai niente del genere.");
   const onIs = (...names: string[]) => on !== null && matches(on, names);

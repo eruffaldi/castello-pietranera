@@ -16,7 +16,7 @@ export interface Command {
 
 export type ItemLocation = string; // id stanza | "inventory" | "hidden" | "consumed"
 
-export type Ending = "sigillo" | "spezzato" | "liberato" | "imprigionato" | "fuga" | "abbandono" | "tuffo";
+export type Ending = "sigillo" | "spezzato" | "liberato" | "imprigionato" | "fuga" | "abbandono" | "tuffo" | "banchetto";
 
 export interface GameState {
   schema: 2;
