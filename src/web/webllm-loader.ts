@@ -47,3 +47,13 @@ export async function eliminaTuttaLaCache(): Promise<void> {
 export async function spazioOccupato(): Promise<number | null> {
   try { return (await navigator.storage.estimate()).usage ?? null; } catch { return null; }
 }
+
+/** Messaggi della libreria, in inglese e per blocchi grandi, resi leggibili. */
+export function avanzamento(p: LoadProgress): string {
+  const mb = /(\d+)\s?MB/.exec(p.text)?.[1], pct = `${Math.round(p.progress * 100)}%`;
+  if (/^Fetching/.test(p.text)) return `Scarico il modello: ${pct}${mb ? `, ${mb} MB` : ""}`;
+  if (/^Loading model from cache/.test(p.text)) return `Carico il modello già scaricato: ${pct}`;
+  if (/shader/i.test(p.text)) return "Preparo la scheda grafica";
+  if (/^Finish/.test(p.text)) return "Modello caricato";
+  return "Avvio il download: il primo blocco può richiedere un po'";
+}

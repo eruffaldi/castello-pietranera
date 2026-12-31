@@ -43,10 +43,15 @@ const FAKE_WEBLLM = `export async function CreateMLCEngine(id, o) {
   const cache = await caches.open("webllm/model");
   await cache.put("https://huggingface.co/mlc-ai/" + id + "/resolve/main/params_shard_0.bin", new Response("x"));
   o.initProgressCallback({ text: "ok", progress: 1 });
-  const answer = { action: "EXAMINE", target: "lapide", direction: null, parameters: {}, confidence: 0.9, raw: "x" };
-  return { unload: async () => { window.unloaded = true; }, chat: { completions: { create: async () => ({
-    choices: [{ message: { content: JSON.stringify(answer) } }],
-    usage: { prompt_tokens: 1200, completion_tokens: 40, extra: { prefill_tokens_per_s: 800, decode_tokens_per_s: 30 } } }) } } };
+  const answer = JSON.stringify({ action: "EXAMINE", target: "lapide", direction: "NONE", on: "" });
+  return { unload: async () => { window.unloaded = true; }, interruptGenerate: () => { window.interrupted = true; },
+    chat: { completions: { create: async () => {
+      if (window.stuck) await new Promise(() => {});
+      return (async function* () {
+        yield { choices: [{ delta: { content: answer } }] };
+        yield { choices: [], usage: { prompt_tokens: 300, completion_tokens: 25, extra: { prefill_tokens_per_s: 800, decode_tokens_per_s: 30 } } };
+      })();
+    } } } };
 }`;
 const say = async (page, sentence) => { await page.fill("#cmd", sentence); await page.click("#send"); await page.waitForTimeout(100); };
 const scene = async page => (await page.locator(".scene").last().textContent()) ?? "";
@@ -170,6 +175,21 @@ await check("UI-010 on a phone nothing overflows and the keyboard closes after e
   await page.click("#menu"); await page.click("#changelog summary");
   assert.ok(await page.evaluate(() => { const p = document.getElementById("panel"); return p.scrollWidth <= p.clientWidth; }));
   assert.deepEqual(page.errors, []);
+});
+
+await check("UI-011 a stuck local model never blocks: progress is visible, the test can be stopped, rules take the turn", async () => {
+  const page = await open({ gpu: true });
+  await page.clock.install(); await start(page);
+  await page.click("#menu"); await page.click("#loadmodel"); await page.clock.runFor(200);
+  await page.waitForFunction(() => /Modello attivo/.test(document.getElementById("why-webllm").textContent));
+  await page.evaluate(() => { window.stuck = true; });
+  await page.click("#runvel"); await page.clock.runFor(3000);
+  assert.match(await page.textContent("#velout"), /frase 1 di 6… 3 s/);
+  await page.click("#stopvel"); await page.waitForFunction(() => /interrotta/.test(document.getElementById("velout").textContent));
+  assert.ok(await page.evaluate(() => window.interrupted)); assert.ok(await page.isEnabled("#runvel"));
+  await page.click("#close"); await page.fill("#cmd", "entro nel cortile"); await page.click("#send");
+  await page.clock.runFor(21000); await page.waitForFunction(() => /troppo lento/.test(document.getElementById("status").textContent));
+  assert.match(await scene(page), /^Cortile/);
 });
 
 await browser.close(); server.close();

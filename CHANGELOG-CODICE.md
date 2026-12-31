@@ -2,6 +2,18 @@
 Engine, parser, app e strumenti. Formato: Keep a Changelog. SemVer: MAJOR cambia il contratto JSON o lo schema del salvataggio.
 I contenuti del gioco hanno un flusso separato in CHANGELOG-STORIA.md.
 
+## [0.13.1] — 2026-12-31
+### Corretto
+- Modello locale bloccato sulla prima frase su telefono. Riceveva a ogni frase tutto il prompt pensato per Claude: ora usa
+  istruzioni brevi (`prompt/nlu-local.md`) e risponde con quattro campi, che il codice converte nel contratto.
+- Un modello lento non ferma più il gioco: dopo 20 secondi il turno passa alle regole. All'attivazione una frase di prova
+  dice subito se il dispositivo ce la fa.
+- La prova di velocità mostra i secondi, si può interrompere e non parte mentre un modello si sta caricando.
+- Avanzamento del download in italiano, con i MB scaricati; titolo su una riga sola nei telefoni.
+### Aggiunto
+- Banco di prova: interruttore "istruzioni brevi" per confrontarle con quelle complete.
+- SR-044, SR-045, UI-011. Totale 48 test unitari e 11 prove dell'interfaccia.
+
 ## [0.13.0] — 2026-12-31
 ### Aggiunto
 - "Elimina tutti i modelli" nel Menu: svuota in una volta la cache dei modelli locali, con conferma. Vale per tutte le app

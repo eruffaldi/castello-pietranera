@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { validate } from "../engine.js";
 import { COMMAND_TOOL_SCHEMA } from "../schema.js";
 import { ACTIONS, DIRECTIONS, type Command } from "../types.js";
 import { parseWithCascade, type LlmCall, type Tier } from "../nlu.js";
@@ -96,12 +98,15 @@ test("SR-033 non-JSON reply: the object is recovered from the text without a sec
   assert.equal(textCalls, 0);                                // fatal codes are never retried
 });
 
-import { buildMessages, webllmLlm, WEBLLM_MODELS } from "../parsers/webllm.js";
+import { buildMessages, conLimite, daLocale, webllmLlm, WEBLLM_MODELS } from "../parsers/webllm.js";
+/** Streaming stand-in for the WebLLM engine: replies one character at a time. */
+const engine = (reply: string | null, seen: (r: never) => void = () => {}) => ({ chat: { completions: { create: async (r: never) => {
+  seen(r);
+  return (async function* () { for (const ch of reply ?? "") yield { choices: [{ delta: { content: ch } }] }; yield { choices: [], usage: { prompt_tokens: 300, completion_tokens: 25 } }; })();
+} } } }) as never;
 test("SR-018 WebLLM: generation constrained by the Command schema, input delimited", async () => {
   let req: { response_format?: { schema?: string }; messages: { content: string }[] } | null = null;
-  const llm = webllmLlm({ chat: { completions: { create: async (r: never) => {
-    req = r; return { choices: [{ message: { content: '{"action":"LOOK","target":null,"direction":null,"parameters":{},"confidence":1,"raw":"x"}' } }] };
-  } } } } as never);
+  const llm = webllmLlm(engine('{"action":"LOOK","target":null,"direction":null,"parameters":{},"confidence":1,"raw":"x"}', r => { req = r; }));
   const out = await llm("local", "PROMPT", "guardati intorno");
   assert.equal((out as { action: string }).action, "LOOK");
   const schema = JSON.parse(req!.response_format!.schema!) as { properties: { action: { enum: string[] } } };
@@ -110,10 +115,8 @@ test("SR-018 WebLLM: generation constrained by the Command schema, input delimit
   assert.equal(buildMessages("P", "r")[0]!.content, "P");
 });
 test("SR-019 WebLLM: an empty or non-JSON reply becomes an error the cascade can handle", async () => {
-  const empty = webllmLlm({ chat: { completions: { create: async () => ({ choices: [{ message: { content: null } }] }) } } } as never);
-  await assert.rejects(empty("local", "p", "r"));
-  const junk = webllmLlm({ chat: { completions: { create: async () => ({ choices: [{ message: { content: "certo!" } }] }) } } } as never);
-  await assert.rejects(junk("local", "p", "r"));
+  await assert.rejects(webllmLlm(engine(null))("local", "p", "r"));
+  await assert.rejects(webllmLlm(engine("certo!"))("local", "p", "r"));
   assert.ok(WEBLLM_MODELS.every(m => m.id.endsWith("-MLC")));
 });
 
@@ -139,4 +142,26 @@ test("SR-026 the cascade uses the fast path, which can be disabled to measure th
   const g = fake({ quick: cmd() });
   assert.equal((await parseWithCascade("vai a nord", "sys", g.llm, ["quick"], 0.5, false)).tier, "quick");
   assert.equal(linkCommand("UP", "su").raw, "(su)");
+});
+
+test("SR-044 local model: short instructions and a minimal reply are mapped to the Command contract", async () => {
+  const short = readFileSync("prompt/nlu-local.md", "utf8"), full = readFileSync("prompt/nlu-prompt.md", "utf8");
+  assert.ok(short.length < full.length / 2);
+  let req: { messages: { content: string }[]; max_tokens: number } | null = null;
+  const llm = webllmLlm(engine('{"action":"USE","target":"sigillo","direction":"NONE","on":"fossato"}', r => { req = r; }), { compatto: short });
+  const c = await llm("local", full, "getto il sigillo nel fossato");
+  assert.deepEqual(c, cmd({ action: "USE", target: "sigillo", direction: null, parameters: { on: "fossato" }, raw: "getto il sigillo nel fossato" }));
+  assert.equal(validate(c), null); assert.equal(req!.messages[0]!.content, short); assert.ok(req!.max_tokens <= 80);
+  assert.deepEqual(daLocale({ action: "TAKE", target: "olio", direction: "UP", on: "x" }, "r"), cmd({ action: "TAKE", target: "olio", direction: null, raw: "r" }));
+  assert.notEqual(validate(daLocale({ action: "MOVE", target: "", direction: "LEFT", on: "" }, "r")), null);
+});
+test("SR-045 a slow interpreter is stopped at the time limit or on request", async () => {
+  let stopped = 0;
+  const never: LlmCall = () => new Promise(() => {});
+  await assert.rejects(conLimite(never, 5, () => { stopped++; })("local", "p", "r"), /entro/);
+  const abort = new AbortController();
+  const pending = conLimite(never, 10_000, () => { stopped++; }, abort.signal)("local", "p", "r");
+  abort.abort(); await assert.rejects(pending, /interrotta/); assert.equal(stopped, 2);
+  assert.equal(await conLimite(async () => 1, 1000)("local", "p", "r"), 1);
+  await assert.rejects(conLimite(async () => { throw new Error("x"); }, 1000)("local", "p", "r"), /x/);
 });

@@ -1,6 +1,6 @@
 {
   "name": "castello-di-pietranera",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Avventura testuale ibrida: NLU via LLM, engine FSM deterministico",
   "scripts": {
     "build": "tsc",

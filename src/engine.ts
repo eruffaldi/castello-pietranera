@@ -2,7 +2,7 @@
 import { ACTIONS, DIRECTIONS, type Command, type Ending, type GameState, type StepResult } from "./types.js";
 import { ITEMS, NPCS, ROOMS, START_ROOM, LOW_CONFIDENCE, CLUES, EXIT_ROOM, OIL_START, OIL_REFILL } from "./world.js";
 
-export const ENGINE_VERSION = "0.13.0";
+export const ENGINE_VERSION = "0.13.1";
 
 const DIR_IT: Record<string, string> = { NORTH: "nord", SOUTH: "sud", EAST: "est", WEST: "ovest", UP: "su", DOWN: "giù" };
 

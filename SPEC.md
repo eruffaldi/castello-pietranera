@@ -30,6 +30,8 @@ Published as `schema/command.schema.json`.
 | `confidence` | number in [0, 1] | How unambiguous the sentence is. Below 0.5 the engine asks to rephrase |
 | `raw` | string | Original sentence, always set by the orchestrator |
 
+Local models use `prompt/nlu-local.md` and a four-field reply (`action`, `target`, `direction`, `on`), converted to `Command` by code.
+
 ## 3. State and saves
 
 `GameState` (schema 2) holds room, item locations, flags, dialogue counters, visited rooms, turn, oil and ending.
@@ -120,6 +122,8 @@ Verified by `npm test`. The test carries the same ID as the requirement.
 | SR-041 | The epilogue depends on whether the player understood the pact | UR-002 |
 | SR-042 | Published schema, versions and changelogs match the code | UR-002, UR-010 |
 | SR-043 | Every requirement has a test, every test a requirement, every user requirement a trace | UR-002 |
+| SR-044 | Local models get short instructions and a minimal reply, mapped to the `Command` contract | UR-005, UR-009 |
+| SR-045 | A slow interpreter is stopped at a time limit or on request | UR-005, UR-009 |
 
 ## 7. Interface requirements
 
@@ -137,6 +141,7 @@ Verified in Chromium by `npm run test:e2e`, with stand-ins for Claude and for th
 | UI-008 | Downloaded models are flagged, attributed to the site that stores them, and can be deleted one by one or all together without touching the game | UR-005 |
 | UI-009 | The menu shows both changelogs, the source link and the licence; the story changelog stays folded behind a spoiler warning | UR-010 |
 | UI-010 | On a phone nothing overflows and the keyboard closes after each command | UR-009 |
+| UI-011 | A slow or stuck local model never blocks: elapsed time is visible, the speed test can be stopped, the rules take the turn | UR-005, UR-009 |
 
 ## 8. Risks and mitigations
 
@@ -153,7 +158,7 @@ Verified in Chromium by `npm run test:e2e`, with stand-ins for Claude and for th
 | Lost game or incompatible save | Saves are logs rebuilt by replay (SR-008); file export (UI-005) |
 | Claude unavailable, refused or rate limited | Rules take over (UI-003) |
 | Unexpected cost for the player | Platform consent, quick tier first, one call per turn when it suffices (SR-012b, SR-033), confirmation before measurements (UI-007) |
-| Local model unavailable or too slow | WebGPU detection (UI-002), rules meanwhile (UI-003), speed test (UI-007) |
+| Local model unavailable or too slow | WebGPU detection (UI-002), trial sentence when loading, short instructions (SR-044), time limits (SR-045, UI-011), speed test (UI-007) |
 | Model catalogue changes over time | Pinned WebLLM version; editable model identifier |
 | Local models fill the disk | Flagged and deletable from the menu (UI-008) |
 | Native dialogs blocked in embedded views | Two-tap confirmation inside the button (UI-006) |
@@ -162,6 +167,7 @@ Verified in Chromium by `npm run test:e2e`, with stand-ins for Claude and for th
 ## 9. Known limits
 
 - No local model and no live Claude call has been run in the development environment: both are covered only by stand-ins.
+  On a real phone (Android, December 2026) Qwen2.5 0.5B loaded in 7.4 s but did not answer the full prompt in a useful time, hence SR-044 and SR-045.
 - Golden set labels were written by Claude and are not reviewed by a person (`reviewed: false`). The rules were tuned on some of
   them, so SR-037 is a regression guard, not a measure of accuracy on new sentences.
 - Putting out and lighting the lantern share the same `USE` command: "spegni la lanterna" on an unlit lantern lights it.

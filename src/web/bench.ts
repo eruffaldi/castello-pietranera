@@ -1,5 +1,6 @@
 // Banco di prova del parser locale: carica un modello WebLLM e lo misura sul golden set.
 import PROMPT from "../../prompt/nlu-prompt.md";
+import PROMPT_LOCALE from "../../prompt/nlu-local.md";
 import GOLDEN from "../../evals/golden.jsonl";
 import { parseWithCascade, type LlmCall } from "../nlu.js";
 import { WEBLLM_MODELS, MODELLO_PREDEFINITO, webllmLlm } from "../parsers/webllm.js";
@@ -10,12 +11,12 @@ import type { Command } from "../types.js";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const modelSel = $<HTMLSelectElement>("model"), modelId = $<HTMLInputElement>("modelid"),
   prog = $<HTMLProgressElement>("prog"), statoModello = $("statoModello"), statoRun = $("statoRun"),
-  vincolo = $<HTMLInputElement>("vincolo"), rapida = $<HTMLInputElement>("rapida"),
+  vincolo = $<HTMLInputElement>("vincolo"), compatto = $<HTMLInputElement>("compatto"), rapida = $<HTMLInputElement>("rapida"),
   esito = $("esito"), righe = $("righe"), tabella = $("tabella"), sintesi = $("sintesi");
 
 const golden = GOLDEN.split("\n").filter(l => l.trim()).map(l => JSON.parse(l) as GoldenCase);
 let llm: LlmCall | null = null;
-let ultimo: { modello: string; vincolo: boolean; viaRapida: boolean; casi: Riga[] } | null = null;
+let ultimo: { modello: string; vincolo: boolean; compatto: boolean; viaRapida: boolean; casi: Riga[] } | null = null;
 
 interface Riga { id: string; raw: string; atteso: string; ottenuto: string; ms: number; tier: string | null; ok: boolean; }
 const breve = (c: { action: string; target: string | null; direction: string | null; parameters?: { on?: string } }) =>
@@ -49,7 +50,7 @@ $("carica").addEventListener("click", async ev => {
   const inizio = performance.now();
   try {
     const engine = await loadEngine(modelId.value.trim(), p => { prog.value = p.progress; statoModello.textContent = p.text; });
-    llm = webllmLlm(engine, vincolo.checked, modelId.value.trim());
+    llm = webllmLlm(engine, { vincolo: vincolo.checked, modello: modelId.value.trim(), compatto: compatto.checked && PROMPT_LOCALE });
     statoModello.textContent = `Modello pronto in ${((performance.now() - inizio) / 1000).toFixed(1)} s. I pesi restano nella cache del browser.`;
     prog.hidden = true; abilita(true);
   } catch (e) {
@@ -57,7 +58,7 @@ $("carica").addEventListener("click", async ev => {
     statoModello.textContent = `Caricamento non riuscito: ${(e as Error).message}`;
   } finally { btn.disabled = false; }
 });
-vincolo.addEventListener("change", () => { if (llm) statoModello.textContent += " — ricarica il modello per applicare il cambio di vincolo."; });
+for (const o of [vincolo, compatto]) o.addEventListener("change", () => { if (llm) statoModello.textContent = "Ricarica il modello per applicare il cambio."; });
 
 async function interpreta(raw: string): Promise<{ command: Command; tier: string | null; ms: number }> {
   const t0 = performance.now();
@@ -108,14 +109,14 @@ $("esegui").addEventListener("click", async ev => {
   const q = (p: number) => tempi.length ? `${tempi[Math.min(tempi.length - 1, Math.floor(p * tempi.length))]} ms` : "n/d";
   const pct = (a: number) => `${((100 * a) / s.cases).toFixed(0)}%`;
   sintesi.textContent = [
-    `modello: ${modelId.value.trim()}   vincolo schema: ${vincolo.checked ? "sì" : "no"}   via rapida: ${rapida.checked ? "sì" : "no"}`,
+    `modello: ${modelId.value.trim()}   vincolo schema: ${vincolo.checked ? "sì" : "no"}   istruzioni brevi: ${compatto.checked ? "sì" : "no"}   via rapida: ${rapida.checked ? "sì" : "no"}`,
     `${s.cases} casi — JSON valido ${pct(s.valid)}, comando esatto ${pct(s.exact)}, risolti senza modello ${pct(casi.filter(c => c.tier === "regole").length)}`,
     `campi — action ${pct(s.fields.action)}  target ${pct(s.fields.target)}  direction ${pct(s.fields.direction)}  on ${pct(s.fields.on)}`,
     `latenza del modello — mediana ${q(0.5)}, 90° percentile ${q(0.9)} su ${tempi.length} chiamate`,
     `Le attese del golden set non sono state riviste a mano: leggi le righe rosse prima di fidarti del totale.`,
   ].join("\n");
   statoRun.textContent = "";
-  ultimo = { modello: modelId.value.trim(), vincolo: vincolo.checked, viaRapida: rapida.checked, casi };
+  ultimo = { modello: modelId.value.trim(), vincolo: vincolo.checked, compatto: compatto.checked, viaRapida: rapida.checked, casi };
   $<HTMLButtonElement>("esporta").disabled = false;
   btn.disabled = false;
 });

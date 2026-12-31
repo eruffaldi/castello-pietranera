@@ -1,15 +1,20 @@
 // Adattatore WebLLM: modello scaricato ed eseguito nel browser (WebGPU), generazione vincolata dallo schema.
 import { COMMAND_TOOL_SCHEMA } from "../schema.js";
+import { ACTIONS, DIRECTIONS } from "../types.js";
 import type { LlmCall } from "../nlu.js";
+
+type Richiesta = {
+  messages: { role: "user" | "system"; content: string }[];
+  temperature?: number; max_tokens?: number; stream: true; stream_options?: { include_usage: boolean };
+  response_format?: { type: "json_object"; schema?: string };
+  extra_body?: { enable_thinking?: boolean };
+};
+interface Pezzo { choices: { delta?: { content?: string | null } }[]; usage?: UsoLocale | null }
 
 /** Sottoinsieme dell'API MLCEngine effettivamente usato. */
 export interface MlcEngine {
-  chat: { completions: { create(req: {
-    messages: { role: "user" | "system"; content: string }[];
-    temperature?: number; max_tokens?: number;
-    response_format?: { type: "json_object"; schema?: string };
-    extra_body?: { enable_thinking?: boolean };
-  }): Promise<{ choices: { message: { content: string | null } }[]; usage?: UsoLocale }> } };
+  chat: { completions: { create(req: Richiesta): Promise<AsyncIterable<Pezzo>> } };
+  interruptGenerate?(): void | Promise<void>;
   unload?(): Promise<void>;
 }
 
@@ -41,18 +46,67 @@ export function buildMessages(system: string, raw: string) {
   ];
 }
 
-/** `vincolo: false` disattiva la generazione guidata dallo schema, per misurare quanto contribuisce. */
-export function webllmLlm(engine: MlcEngine, vincolo = true, modello = "", misura?: (u: UsoLocale) => void): LlmCall {
-  const schema = JSON.stringify(COMMAND_TOOL_SCHEMA);
+/** Forma minima per i modelli piccoli: quattro campi semplici, niente unioni di tipi. `raw` e `confidence` li mette il codice. */
+export const SCHEMA_LOCALE = {
+  type: "object", additionalProperties: false, required: ["action", "target", "direction", "on"],
+  properties: {
+    action: { type: "string", enum: [...ACTIONS] },
+    target: { type: "string" },
+    direction: { type: "string", enum: [...DIRECTIONS, "NONE"] },
+    on: { type: "string" },
+  },
+} as const;
+
+/** Dalla forma minima al contratto Command. Ciò che non torna lo respinge validate(). */
+export function daLocale(o: unknown, raw: string): unknown {
+  if (typeof o !== "object" || o === null) return o;
+  const { action, target, direction, on } = o as Record<string, unknown>;
+  const testo = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  return {
+    action, target: testo(target), direction: action !== "MOVE" || direction === "NONE" ? null : direction,
+    parameters: action === "USE" && testo(on) ? { on: testo(on) } : {}, confidence: 0.9, raw,
+  };
+}
+
+export interface OpzioniLocali {
+  modello?: string;
+  /** Istruzioni brevi e forma minima (predefinito). `false`: stesso prompt e schema di Claude, per confronto. */
+  compatto?: string | false;
+  /** `false` disattiva la generazione guidata dallo schema, per misurare quanto contribuisce. */
+  vincolo?: boolean;
+  misura?: (u: UsoLocale) => void;
+}
+
+export function webllmLlm(engine: MlcEngine, { modello = "", compatto = false, vincolo = true, misura }: OpzioniLocali = {}): LlmCall {
+  const schema = JSON.stringify(compatto ? SCHEMA_LOCALE : COMMAND_TOOL_SCHEMA);
   return async (_tier, system, raw) => {
-    const res = await engine.chat.completions.create({
-      messages: buildMessages(system, raw), temperature: 0, max_tokens: 300,
+    const flusso = await engine.chat.completions.create({
+      messages: compatto ? [{ role: "system", content: compatto }, { role: "user", content: raw }] : buildMessages(system, raw),
+      temperature: 0, max_tokens: compatto ? 80 : 300, stream: true, stream_options: { include_usage: true },
       response_format: vincolo ? { type: "json_object", schema } : { type: "json_object" },
       ...(senzaRagionamento(modello) ? { extra_body: { enable_thinking: false } } : {}),
     });
-    if (res.usage) misura?.(res.usage);
-    const content = res.choices[0]?.message.content;
-    if (!content) throw new Error("risposta vuota dal modello locale");
-    return JSON.parse(content) as unknown;                      // validato a valle da validate()
+    let content = "";
+    for await (const p of flusso) {
+      content += p.choices[0]?.delta?.content ?? "";
+      if (p.usage) misura?.(p.usage);
+    }
+    if (!content.trim()) throw new Error("risposta vuota dal modello locale");
+    const o = JSON.parse(content) as unknown;                    // validato a valle da validate()
+    return compatto ? daLocale(o, raw) : o;
   };
+}
+
+export class TempoScaduto extends Error { constructor(ms: number) { super(`nessuna risposta entro ${Math.round(ms / 1000)} secondi`); this.name = "TempoScaduto"; } }
+
+/** Un modello lento non deve bloccare il gioco: scaduto il tempo si interrompe la generazione e si passa oltre. */
+export function conLimite(llm: LlmCall, ms: number, interrompi: () => void = () => {}, segnale?: AbortSignal): LlmCall {
+  return (tier, system, raw) => new Promise((ok, ko) => {
+    const fine = (f: () => void) => { clearTimeout(t); segnale?.removeEventListener("abort", ferma); f(); };
+    const ferma = () => fine(() => { interrompi(); ko(new Error("interrotta")); });
+    const t = setTimeout(() => fine(() => { interrompi(); ko(new TempoScaduto(ms)); }), ms);
+    if (segnale?.aborted) return ferma();
+    segnale?.addEventListener("abort", ferma);
+    llm(tier, system, raw).then(v => fine(() => ok(v)), e => fine(() => ko(e as Error)));
+  });
 }

@@ -1,5 +1,6 @@
 // App web: engine nel browser; interprete a regole ovunque, Claude su claude.ai, modello locale via WebLLM.
 import PROMPT from "../../prompt/nlu-prompt.md";
+import PROMPT_LOCALE from "../../prompt/nlu-local.md";
 import CHANGELOG_STORIA from "../../CHANGELOG-STORIA.md";
 import CHANGELOG_CODICE from "../../CHANGELOG-CODICE.md";
 import { ENGINE_VERSION, initialState, replay, step, validate } from "../engine.js";
@@ -39,6 +40,11 @@ function isSave(x: unknown): x is Save {
 }
 
 function el(tag: string, cls: string, text: string) { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; }
+/** Chiama `f` ogni secondo con i secondi trascorsi; restituisce come fermarlo. */
+function orologio(f: (secondi: number) => void): () => void {
+  const t0 = performance.now(), id = window.setInterval(() => f(Math.round((performance.now() - t0) / 1000)), 1000);
+  return () => window.clearInterval(id);
+}
 function describeCmd(c: Command, m: Meta | null | undefined) {
   const parts = [c.action, c.target ?? "", c.direction ?? "", c.parameters.on ? `on=${c.parameters.on}` : "", `conf ${c.confidence.toFixed(2)}`];
   const tier = m ? (m.tier ?? "fallito") : "";
@@ -109,11 +115,18 @@ form.addEventListener("submit", async ev => {
     } catch { status.textContent = "JSON non leggibile."; return; }
   }
   busy = true; input.disabled = true; status.textContent = "Interpreto…";
+  const fermaOrologio = orologio(s => { if (s >= 2) status.textContent = `Interpreto… ${s} s`; });
   try {
     if (pref.backend === "claude" && !claudeParser) await claudePronto;   // il visualizzatore può rispondere in ritardo
     const { llm, tiers } = active();
     const r = await parseWithCascade(raw, PROMPT, llm, tiers);
     if (r.tier === null) {
+      if (r.attempts.some(a => (a.detail ?? "").startsWith("TempoScaduto"))) {
+        input.value = "";
+        apply(parseRegole(raw), { tier: "regole", attempts: r.attempts });
+        status.textContent = "Il modello locale è troppo lento su questo dispositivo: ho usato le regole.";
+        return;
+      }
       const fatal = [...FATAL_CODES].find(code => r.attempts.some(a => (a.detail ?? "").includes(`${code}:`)));
       const ultimo = r.attempts[r.attempts.length - 1];
       const motivo = fatal ? COPY[fatal] ?? `Parser non disponibile (${fatal}).`
@@ -129,7 +142,7 @@ form.addEventListener("submit", async ev => {
       ? "Prova con: esamina, prendi, usa … su …, apri, parla con …, inventario." : "";
     apply(r.command, { tier: r.tier, attempts: r.attempts });
   } finally {
-    busy = false; input.disabled = false;
+    fermaOrologio(); busy = false; input.disabled = false;
     // Su touch la tastiera coprirebbe la scena appena arrivata: si chiude e si torna a leggere.
     if (touchDevice) input.blur(); else input.focus();
   }
@@ -178,9 +191,9 @@ $("dl").addEventListener("click", async () => {
 
 // ---- Scelta del parser: Claude su claude.ai oppure modello locale WebLLM ----
 import GOLDEN from "../../evals/golden.jsonl";
-import { WEBLLM_MODELS, MODELLO_PREDEFINITO, webllmLlm, type MlcEngine, type UsoLocale } from "../parsers/webllm.js";
-import { eliminaDallaCache, eliminaTuttaLaCache, loadEngine, modelliInCache, spazioOccupato, webgpuAvailable } from "./webllm-loader.js";
-import { giudizio, provaVelocita } from "../velocita.js";
+import { WEBLLM_MODELS, MODELLO_PREDEFINITO, conLimite, webllmLlm, type MlcEngine, type UsoLocale } from "../parsers/webllm.js";
+import { avanzamento, eliminaDallaCache, eliminaTuttaLaCache, loadEngine, modelliInCache, spazioOccupato, webgpuAvailable } from "./webllm-loader.js";
+import { FRASI, giudizio, provaVelocita } from "../velocita.js";
 import { score, type GoldenCase, type Prediction } from "../evalcore.js";
 
 const PREF = "pietranera.parser";
@@ -196,7 +209,7 @@ const panel = $<HTMLDialogElement>("panel"), modelSel = $<HTMLSelectElement>("mo
 
 /** Parser attivo e catena di tier da usare. */
 function active(): { llm: LlmCall; tiers: Tier[] } {
-  if (pref.backend === "webllm" && localParser) return { llm: localParser, tiers: ["local"] };
+  if (pref.backend === "webllm" && localParser) return { llm: conLimite(localParser, LIMITE_TURNO, fermaModello), tiers: ["local"] };
   if (pref.backend === "claude" && claudeParser) return { llm: claudeParser, tiers: pref.tier === "quick" ? ["quick", "default"] : ["default"] };
   return { llm: regoleLlm, tiers: ["regole"] };                  // sempre disponibile
 }
@@ -208,6 +221,8 @@ function syncUi() {
     ? "Modello locale non ancora attivo: caricalo dal Menu. Intanto interpretano le regole." : "";
 }
 let engineLocale: MlcEngine | null = null, modelloAttivo = "";
+const LIMITE_PROVA = 90_000, LIMITE_TURNO = 20_000;              // ms: prima frase, che scalda il motore; frasi successive
+const fermaModello = () => { void engineLocale?.interruptGenerate?.(); };
 const usi: UsoLocale[] = [];
 
 /** Elenco dei modelli, con quelli già scaricati in evidenza. */
@@ -238,22 +253,34 @@ $("close").addEventListener("click", chiudiMenu);
 async function caricaModello() {
   const btn = $<HTMLButtonElement>("loadmodel");
   if (!webgpuAvailable()) { whyLocal.textContent = "Questo browser non espone WebGPU."; return; }
-  btn.disabled = true; prog.hidden = false; whyLocal.textContent = "Avvio del download…";
+  btn.disabled = true; $<HTMLButtonElement>("runvel").disabled = true;
+  prog.hidden = false; prog.removeAttribute("value"); whyLocal.textContent = "Avvio…";
   pref.model = modelId.value.trim(); pref.backend = "webllm"; savePref();
   try {
     localParser = null; await engineLocale?.unload?.(); engineLocale = null;     // un solo modello alla volta in memoria
     const inizio = performance.now();
-    const engine = await loadEngine(pref.model, p => { prog.value = p.progress; whyLocal.textContent = p.text; if (!busy) status.textContent = `Scarico il modello: ${Math.round(p.progress * 100)}%. Intanto interpretano le regole.`; });
+    const engine = await loadEngine(pref.model, p => {
+      if (p.progress > 0) prog.value = p.progress;
+      whyLocal.textContent = `${avanzamento(p)}.`;
+      if (!busy) status.textContent = `${avanzamento(p)}. Intanto interpretano le regole.`;
+    });
     engineLocale = engine; modelloAttivo = pref.model;
-    localParser = webllmLlm(engine, true, pref.model, u => usi.push(u));
-    whyLocal.textContent = `Modello attivo, pronto in ${((performance.now() - inizio) / 1000).toFixed(1).replace(".", ",")} s.`;
     void elencaModelli();
+    // Prima frase a vuoto: compila il necessario e dice subito se questo dispositivo ce la fa.
+    const grezzo = webllmLlm(engine, { modello: pref.model, compatto: PROMPT_LOCALE, misura: u => usi.push(u) });
+    prog.removeAttribute("value");
+    const ferma = orologio(s => { whyLocal.textContent = `Provo il modello su questo dispositivo… ${s} s`; });
+    const caricato = performance.now();
+    try { await conLimite(grezzo, LIMITE_PROVA, fermaModello)("local", "", FRASI[0]!.raw); } finally { ferma(); }
+    localParser = grezzo;
+    const sec = (ms: number) => (ms / 1000).toFixed(1).replace(".", ",");
+    whyLocal.textContent = `Modello attivo: caricato in ${sec(caricato - inizio)} s, prima frase in ${sec(performance.now() - caricato)} s.`;
     prog.hidden = true; syncUi();
   } catch (e) {
     prog.hidden = true;
-    status.textContent = "Il modello locale non si è caricato: interpretano le regole. Dettagli nel Menu.";
-    whyLocal.textContent = `Caricamento non riuscito: ${(e as Error).message}.${window.claude ? " Su claude.ai il download dei pesi è bloccato: gioca su GitHub Pages." : ""}`;
-  } finally { btn.disabled = false; }
+    status.textContent = "Il modello locale non è utilizzabile qui: interpretano le regole. Dettagli nel Menu.";
+    whyLocal.textContent = `Modello non attivato: ${(e as Error).message}.${window.claude ? " Su claude.ai il download dei pesi è bloccato: gioca su GitHub Pages." : ""}`;
+  } finally { btn.disabled = false; $<HTMLButtonElement>("runvel").disabled = false; }
 }
 $("loadmodel").addEventListener("click", () => void caricaModello());
 
@@ -324,6 +351,9 @@ function mostraVelocita() {
 }
 async function misuraVelocita(btn: HTMLButtonElement) {
   const out = $("velout");
+  const stop = new AbortController(), fermati = $("stopvel");
+  let ferma = () => {};
+  fermati.hidden = false; fermati.onclick = () => { stop.abort(); fermaModello(); };
   btn.disabled = true; busy = true;
   try {
     if (pref.backend === "claude" && !claudeParser) await claudePronto;
@@ -333,7 +363,12 @@ async function misuraVelocita(btn: HTMLButtonElement) {
     usi.length = 0;
     // Claude tiene in memoria le risposte identiche: la riga di prova rende ogni misura una chiamata vera.
     const prompt = tier === "quick" || tier === "default" ? `${PROMPT}\n<!-- prova ${Date.now()} -->` : PROMPT;
-    const e = await provaVelocita(llm, tier, prompt, (n, tot) => { out.textContent = `${nome}: frase ${n + 1} di ${tot}…`; });
+    let passo = "", trascorsi = 0;
+    const mostra = () => { out.textContent = `${passo}${trascorsi ? ` ${trascorsi} s` : ""}`; };
+    ferma = orologio(s => { trascorsi = s; mostra(); });
+    const e = await provaVelocita(conLimite(llm, LIMITE_PROVA, () => {}, stop.signal), tier, prompt,
+      (n, tot) => { passo = `${nome}: frase ${n + 1} di ${tot}…`; mostra(); });
+    if (stop.signal.aborted) throw new Error("interrotta");
     if (!Number.isFinite(e.mediana)) throw new Error("nessuna risposta");
     const media = (f: (u: UsoLocale) => number | undefined) => { const v = usi.slice(1).map(f).filter((x): x is number => !!x); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined; };
     const riga: RigaVel = { nome, ms: e.mediana, giuste: e.giuste, provate: e.provate };
@@ -346,8 +381,8 @@ async function misuraVelocita(btn: HTMLButtonElement) {
     mostraVelocita();
   } catch (e) {
     const err = e as { message?: string };
-    out.textContent = `Prova non riuscita: ${err.message ?? "errore"}.`;
-  } finally { btn.disabled = false; busy = false; }
+    out.textContent = stop.signal.aborted ? "Prova interrotta." : `Prova non riuscita: ${err.message ?? "errore"}.`;
+  } finally { ferma(); fermati.hidden = true; btn.disabled = false; busy = false; }
 }
 conConferma($<HTMLButtonElement>("runvel"), "Confermi? 6 richieste a Claude", () => pref.backend === "claude",
   () => void misuraVelocita($<HTMLButtonElement>("runvel")));
