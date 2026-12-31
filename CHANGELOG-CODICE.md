@@ -2,6 +2,12 @@
 Engine, parser, app e strumenti. Formato: Keep a Changelog. SemVer: MAJOR cambia il contratto JSON o lo schema del salvataggio.
 I contenuti del gioco hanno un flusso separato in CHANGELOG-STORIA.md.
 
+## [0.13.0] — 2026-12-31
+### Aggiunto
+- "Elimina tutti i modelli" nel Menu: svuota in una volta la cache dei modelli locali, con conferma. Vale per tutte le app
+  dello stesso sito, non tocca partita e preferenze.
+- Il Menu mostra lo spazio occupato dal sito quando ci sono modelli scaricati.
+
 ## [0.12.0] — 2026-12-31
 ### Aggiunto
 - Prova di velocità nel Menu: sei frasi fisse al motore attivo, la prima di riscaldamento. Riporta tempo mediano, frasi

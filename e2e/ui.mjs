@@ -130,7 +130,7 @@ await check("UI-007 speed test reports the active engine and keeps results for c
   await start(claude); await claude.click("#menu"); await claude.click("#runvel");
   assert.equal(await claude.evaluate(() => window.calls), 0);               // spending usage needs a second tap
 });
-await check("UI-008 downloaded models are flagged, belong to this site and can be deleted", async () => {
+await check("UI-008 downloaded models are flagged, belong to this site and can be deleted one by one or all together", async () => {
   const page = await open({ gpu: true });
   await start(page); await page.click("#menu"); await page.click("#loadmodel"); await settled(page);
   assert.match(await page.locator("#model option:checked").textContent(), /già scaricato/);
@@ -138,6 +138,17 @@ await check("UI-008 downloaded models are flagged, belong to this site and can b
   await page.click("#delmodel"); await page.click("#delmodel"); await settled(page);
   assert.doesNotMatch(await page.locator("#model option:checked").textContent(), /già scaricato/);
   assert.ok(await page.evaluate(() => window.unloaded));
+  assert.ok(await page.isHidden("#delall"));
+  for (const id of ["Qwen2.5-0.5B-Instruct-q4f16_1-MLC", "Llama-3.2-1B-Instruct-q4f16_1-MLC"]) {
+    await page.selectOption("#model", id); await page.click("#loadmodel"); await settled(page);
+  }
+  const cached = () => page.evaluate(async () => (await caches.has("webllm/model")) ? (await (await caches.open("webllm/model")).keys()).length : 0);
+  assert.equal(await cached(), 2);
+  await page.click("#delall"); assert.equal(await cached(), 2);              // the first tap only asks
+  await page.click("#delall"); await settled(page);
+  assert.equal(await cached(), 0); assert.ok(await page.isHidden("#delall"));
+  await page.click("#close"); await say(page, "nord");                       // rules keep playing, game intact
+  assert.match(await scene(page), /^Cortile/);
 });
 await check("UI-009 the menu shows both changelogs, story spoilers folded, the source link and the licence", async () => {
   const page = await open();

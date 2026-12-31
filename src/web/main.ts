@@ -179,7 +179,7 @@ $("dl").addEventListener("click", async () => {
 // ---- Scelta del parser: Claude su claude.ai oppure modello locale WebLLM ----
 import GOLDEN from "../../evals/golden.jsonl";
 import { WEBLLM_MODELS, MODELLO_PREDEFINITO, webllmLlm, type MlcEngine, type UsoLocale } from "../parsers/webllm.js";
-import { eliminaDallaCache, loadEngine, modelliInCache, webgpuAvailable } from "./webllm-loader.js";
+import { eliminaDallaCache, eliminaTuttaLaCache, loadEngine, modelliInCache, spazioOccupato, webgpuAvailable } from "./webllm-loader.js";
 import { giudizio, provaVelocita } from "../velocita.js";
 import { score, type GoldenCase, type Prediction } from "../evalcore.js";
 
@@ -216,7 +216,10 @@ async function elencaModelli() {
   modelSel.replaceChildren(...WEBLLM_MODELS.map(m => new Option(`${m.label} (${gia.has(m.id) ? "già scaricato" : m.size})`, m.id)));
   modelSel.value = WEBLLM_MODELS.some(m => m.id === modelId.value) ? modelId.value : "";
   $("delmodel").hidden = !gia.has(modelId.value);
-  $("cacheinfo").textContent = `I modelli scaricati restano in questo browser, per il sito ${location.host || "locale"}.`;
+  $("delall").hidden = !gia.size;
+  const byte = gia.size ? await spazioOccupato() : null;
+  $("cacheinfo").textContent = `I modelli scaricati restano in questo browser, per il sito ${location.host || "locale"}.`
+    + (byte ? ` Spazio occupato dal sito: ${(byte / 1e9).toFixed(2).replace(".", ",")} GB.` : "");
 }
 modelId.value = pref.model;
 void elencaModelli();
@@ -292,9 +295,14 @@ $("diag").addEventListener("click", async ev => {
   } finally { btn.disabled = false; }
 });
 
+async function spegniModello() { localParser = null; await engineLocale?.unload?.(); engineLocale = null; modelloAttivo = ""; }
+conConferma($<HTMLButtonElement>("delall"), "Confermi? Vale per tutte le app di questo sito", () => true, async () => {
+  await spegniModello(); await eliminaTuttaLaCache();
+  whyLocal.textContent = "Tutti i modelli eliminati da questo browser. La partita è intatta."; syncUi(); void elencaModelli();
+});
 conConferma($<HTMLButtonElement>("delmodel"), "Confermi? Andrà riscaricato", () => true, async () => {
   const id = modelId.value.trim();
-  if (id === modelloAttivo) { localParser = null; await engineLocale?.unload?.(); engineLocale = null; modelloAttivo = ""; }
+  if (id === modelloAttivo) await spegniModello();
   await eliminaDallaCache(id);
   whyLocal.textContent = "Modello eliminato da questo browser."; syncUi(); void elencaModelli();
 });

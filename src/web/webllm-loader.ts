@@ -37,3 +37,13 @@ export async function eliminaDallaCache(id: string): Promise<void> {
     for (const r of await c.keys()) if (riguarda(r.url, id)) await c.delete(r);
   }
 }
+
+/** Svuota la cache di tutti i modelli del sito, anche quelli scaricati da altre app sulla stessa origine. */
+export async function eliminaTuttaLaCache(): Promise<void> {
+  for (const nome of CACHE) await caches.delete(nome);
+}
+
+/** Spazio occupato da tutto il sito in questo browser, in byte (stima del browser). */
+export async function spazioOccupato(): Promise<number | null> {
+  try { return (await navigator.storage.estimate()).usage ?? null; } catch { return null; }
+}

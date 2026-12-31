@@ -134,7 +134,7 @@ Verified in Chromium by `npm run test:e2e`, with stand-ins for Claude and for th
 | UI-005 | A game survives a reload and can be saved to and loaded from a file; an invalid file changes nothing | UR-003 |
 | UI-006 | Starting over needs a second tap; undo removes one move | UR-003, UR-006 |
 | UI-007 | The speed test reports the active engine, keeps results for comparison and asks before spending Claude usage | UR-008 |
-| UI-008 | Downloaded models are flagged, attributed to the site that stores them, and can be deleted | UR-005 |
+| UI-008 | Downloaded models are flagged, attributed to the site that stores them, and can be deleted one by one or all together without touching the game | UR-005 |
 | UI-009 | The menu shows both changelogs, the source link and the licence; the story changelog stays folded behind a spoiler warning | UR-010 |
 | UI-010 | On a phone nothing overflows and the keyboard closes after each command | UR-009 |
 
