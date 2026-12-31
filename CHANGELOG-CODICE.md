@@ -2,6 +2,22 @@
 Engine, parser, app e strumenti. Formato: Keep a Changelog. SemVer: MAJOR cambia il contratto JSON o lo schema del salvataggio.
 I contenuti del gioco hanno un flusso separato in CHANGELOG-STORIA.md.
 
+## [0.12.0] — 2026-12-31
+### Aggiunto
+- Prova di velocità nel Menu: sei frasi fisse al motore attivo, la prima di riscaldamento. Riporta tempo mediano, frasi
+  capite e, per i modelli locali, token al secondo. L'ultimo risultato di ogni motore resta in tabella.
+- Il Menu segnala i modelli già scaricati, permette di eliminarli e dice per quale sito sono conservati.
+- Changelog consultabile dal Menu, dagli stessi file del repo; la parte sulla storia è chiusa da un avviso spoiler.
+- SPEC in inglese e completa: architettura, contratto, stato, mondo, requisiti d'interfaccia e rischi. Test in inglese.
+- Prove dell'interfaccia nel repo (`npm run test:e2e`, UI-001 – UI-010) e test SR-038 – SR-043, fra cui uno che verifica
+  che ogni requisito abbia un test e viceversa. Totale 46 test unitari e 10 prove dell'interfaccia.
+### Modificato
+- Catalogo locale rivisto su WebLLM 0.2.89: entrano Qwen3.5 0.8B (predefinito) e 2B, Ministral 3 3B; escono
+  Qwen2.5 3B e Llama 3.2 3B. Corretti i pesi, prima sovrastimati.
+- Ragionamento spento sui modelli ibridi; cambiando modello il precedente viene scaricato dalla memoria.
+### Note
+- Nessun modello locale è stato eseguito in questo ambiente: la scelta si basa su lingue dichiarate, peso e catalogo.
+
 ## [0.11.0] — 2026-12-31
 ### Aggiunto
 - Schermata iniziale con banner, autore e scelta del motore (regole, Claude, modello locale). Ricorda l'ultima scelta,

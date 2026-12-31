@@ -68,6 +68,11 @@ Rivedere i casi del golden set e impostare `"reviewed": true` prima di usarli co
 - `#dev` passa alla modalità SVILUPPO, `#gioca` torna a giocare (replay dal log).
 - `#salva` pubblica lo stato nell'artifact di salvataggio.
 
+## Specifica, test e changelog
+- [SPEC.md](SPEC.md): requisiti, contratto, mondo di gioco e rischi (in inglese).
+- [CHANGELOG-STORIA.md](CHANGELOG-STORIA.md) e [CHANGELOG-CODICE.md](CHANGELOG-CODICE.md), consultabili anche dal Menu del gioco.
+- `npm test` esegue i test unitari; `npm run build:web && npm run test:e2e` prova l'interfaccia in Chromium (serve Playwright).
+
 ## Licenza
 Copyright (C) 2026 Emanuele Ruffaldi.
 

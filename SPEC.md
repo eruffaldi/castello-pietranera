@@ -1,75 +1,167 @@
-# SPEC — Il Castello di Pietranera
+# SPEC: Il Castello di Pietranera
 
-## Requisiti utente
-- UR-001 Il giocatore interagisce in italiano libero.
-- UR-002 Il comportamento del mondo è riproducibile e verificabile.
-- UR-002b Si può sbagliare e restare senza luce; l'unico errore fatale è annunciato da un avvertimento leggibile in anticipo.
-- UR-003 Una partita può essere salvata e ripresa in qualunque momento.
-- UR-004 Il gioco è giocabile su claude.ai senza chiave API e senza installazioni.
-- UR-004b Gli spostamenti sono immediati e non consumano utilizzo.
-- UR-005 Il parser è sostituibile dall'utente, compreso un modello locale che non invia nulla in rete.
+A dark-fantasy text adventure in Italian. An interpreter turns the player's sentence into a structured command;
+a deterministic engine decides what happens. The game text is Italian; this document and the tests are in English.
 
-## Requisiti di sistema
-| ID | Requisito | Test |
+## 1. Architecture
+
+| Layer | Source | Responsibility |
 |---|---|---|
-| SR-001 | L'engine rifiuta comandi non conformi al contratto JSON | SR-001 |
-| SR-002 | Confidence < 0.5: nessun cambio di stato, richiesta di riformulazione | SR-002 |
-| SR-003 | Le uscite bloccate da flag non sono attraversabili | SR-003 |
-| SR-004 | La cripta richiede la lanterna accesa | SR-004 |
-| SR-005 | Gli oggetti nascosti esistono solo dopo EXAMINE dello scenario | SR-005 |
-| SR-006 | MOVE accetta un luogo adiacente come target | SR-006 |
-| SR-007 | Esiste almeno un percorso completo alla vittoria | SR-007 |
-| SR-008 | Stesso log ⇒ stesso stato (determinismo del replay) | SR-008 |
-| SR-009 | I nomi vengono risolti ignorando articoli, maiuscole e accenti | SR-009 |
-| SR-010 | Il JSON Schema pubblicato coincide con le enum dell'engine | SR-010 |
-| SR-011 | Output non valido del tier quick attiva l'escalation | SR-011 |
-| SR-012 | Confidence sotto soglia attiva l'escalation; il tier finale è accettato | SR-012, SR-012b |
-| SR-013 | Se tutti i tier falliscono l'esito è INVALID; `raw` proviene solo dall'orchestratore | SR-013, SR-013b |
-| SR-014 | La valutazione misura validità, accordo per campo, esattezza ed escalation | SR-014 |
-| SR-015 | Il golden set si alimenta dal test drive senza voci sintetiche né duplicati | SR-015 |
-| SR-016 | L'input del giocatore è separato dal prompt da delimitatori espliciti | SR-016 |
-| SR-017 | L'adattatore claude.ai rispetta il tier e propaga il codice d'errore | SR-017 |
-| SR-018 | Il backend locale vincola la generazione con lo schema Command | SR-018 |
-| SR-019 | Una risposta vuota o non JSON del modello locale è un errore gestito dalla cascata | SR-019 |
-| SR-020 | L'olio si consuma a lanterna accesa e la fiamma si spegne a zero | SR-020 |
-| SR-021 | Al buio nella cripta l'unica azione possibile è risalire | SR-021 |
-| SR-022 | Ogni azione conclusiva porta al proprio finale | SR-022 |
-| SR-023 | Tre indizi osservati cambiano il comportamento del siniscalco | SR-023 |
-| SR-024 | Spegnere la lanterna ferma il consumo; la giara ricarica | SR-024 |
-| SR-025 | I comandi elementari sono risolti da regole, senza chiamare l'LLM | SR-025 |
-| SR-025b | Le frasi ambigue o con oggetto non sono catturate dalle regole | SR-025b |
-| SR-026 | La cascata usa la via rapida e la si può disattivare per la misura | SR-026 |
-| SR-027 | L'incisione sul sigillo richiede un gesto deliberato e una fiamma | SR-027 |
-| SR-028 | USE tollera l'inversione dei due argomenti da parte dell'interprete | SR-028 |
-| SR-029 | Un'azione conclusiva ambigua suggerisce invece di concludere | SR-029 |
-| SR-030 | La fucina è raggiungibile e contiene la leva e l'avvertimento | SR-030 |
-| SR-031 | Forzare il sarcofago con il sigillo libera il conte | SR-031 |
-| SR-032 | Forzarlo senza sigillo conclude la partita con la morte | SR-032 |
-| SR-034 | Con le sole regole si raggiungono tutti i finali scrivendo in italiano | SR-034 |
-| SR-035 | Le regole coprono indizi, olio e dialogo | SR-035 |
-| SR-036 | Un gesto distruttivo senza luogo non conclude la partita; le frasi estranee sono INVALID | SR-036 |
-| SR-037 | Le regole risolvono almeno il 90% del golden set | SR-037 |
+| World | `src/world.ts` | Rooms, items, characters, texts. Pure data |
+| Engine | `src/engine.ts` | Finite state machine. No I/O, no randomness. Only source of truth |
+| Fast path | `src/fastparse.ts` | Directions, look and inventory, recognised by whole-sentence patterns |
+| Interpreters | `src/parsers/` | Sentence to `Command`: rules, Claude on claude.ai, local WebLLM model, Anthropic API (evaluation only) |
+| Cascade | `src/nlu.ts` | Fast path, then the engine's tiers in order, with validation and escalation |
+| Web app | `src/web/` | Start screen, game, menu, benchmark page. Built into `docs/` as self-contained HTML |
+| CLI | `src/cli.ts`, `src/eval.ts` | Play from a terminal, evaluate interpreters on the golden set |
 
-## Rischi e mitigazioni
-| Rischio | Mitigazione |
+Interpreters know the language, not the world: they never receive the map, the items or the game state.
+
+## 2. Command contract
+
+Published as `schema/command.schema.json`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `action` | `LOOK` `MOVE` `TAKE` `USE` `EXAMINE` `TALK` `INVENTORY` `INVALID` | Player intent |
+| `target` | string or null | Noun used by the player, without article |
+| `direction` | `NORTH` `SOUTH` `EAST` `WEST` `UP` `DOWN` or null | For `MOVE` |
+| `parameters.on` | string, optional | What `USE` acts upon |
+| `confidence` | number in [0, 1] | How unambiguous the sentence is. Below 0.5 the engine asks to rephrase |
+| `raw` | string | Original sentence, always set by the orchestrator |
+
+## 3. State and saves
+
+`GameState` (schema 2) holds room, item locations, flags, dialogue counters, visited rooms, turn, oil and ending.
+A save (schema 1) contains the list of commands plus code and story versions, never the state: the state is rebuilt by replay.
+Undo removes the last command. A story change may therefore alter the outcome of an old save.
+
+## 4. World
+
+Eight rooms: bridge, courtyard, stables, forge, chapel, great hall, tower, crypt. The tower needs the iron key;
+the crypt needs a lit lantern. The lantern starts with 25 turns of oil and burns one per turn while lit; the jar adds 25.
+
+Five clues: goblets, gravestone, letter, bound hands, engraving on the seal. With three, the seneschal drops his mask
+and the epilogue of the first two endings changes.
+
+| Ending | Trigger |
 |---|---|
-| L'LLM inventa oggetti o esiti | Il parser produce solo intenti; ogni esito è deciso dall'engine (SR-001, SR-005) |
-| JSON malformato o fuori enum | Validazione strutturale prima di qualsiasi transizione (SR-001) |
-| Interpretazione ambigua eseguita | Soglia di confidence (SR-002) |
-| Perdita dello stato (reset container) | Salvataggio come log; replay deterministico (SR-008) |
-| Salvataggio incompatibile dopo modifiche all'engine | Replay dal log invece del caricamento dello stato; SemVer sul contratto |
-| Bias del parser nel test drive in chat (conosce il mondo) | Test drive = validazione del flusso; validazione NLU rimandata all'app standalone con parser cieco |
-| Prompt injection dall'input del giocatore | Regola 11 del master prompt; l'engine accetta solo lo schema |
-| Accuratezza insufficiente del modello economico | Cascata di tier (SR-011, SR-012); misura sul golden set (SR-014) |
-| Etichette del golden set prodotte da Claude, non verificate | Campo `reviewed`; metriche riportate separatamente per i soli casi rivisti |
-| Costo non controllato dell'escalation | Tasso di escalation misurato in valutazione (SR-014) |
-| Prompt e input nello stesso messaggio (nessun system prompt con `sample`) | Delimitatori e regola 11 (SR-016); l'engine accetta solo lo schema |
-| Costo a carico del giocatore | Consenso della piattaforma; tier quick di default; cache delle risposte identiche |
-| Modello locale indisponibile (niente WebGPU, pesi non scaricabili su claude.ai) | Rilevamento e messaggio esplicito nel menu; il backend Claude resta disponibile |
-| Identificativi del catalogo MLC soggetti a cambiamento | Campo modificabile per l'identificativo del modello |
-| Giocatore bloccato senza olio | La giara nelle stalle ricarica; la lanterna si può spegnere; dalla cripta si risale sempre (SR-021) |
-| Finale migliore non individuabile | Il siniscalco smascherato dichiara esplicitamente l'alternativa (SR-023) |
-| Regole troppo avide che catturano frasi ambigue | Corrispondenza dell'intera frase e insieme chiuso di forme (SR-025b) |
-| Dialoghi nativi (`confirm`, `dialog`) bloccati nelle viste incorporate | Conferma a due tocchi nel pulsante; apertura del menu con ripiego |
-| Interprete che inverte gli argomenti di USE | Scambio automatico quando l'oggetto impugnato è nel complemento (SR-028) |
-| Morte percepita come arbitraria | Avvertimento esplicito nella fucina (SR-030) e affordance dichiarata sul sarcofago; l'annullamento riporta indietro di un turno |
+| `sigillo` | Place the seal on the sarcophagus |
+| `spezzato` | Throw the seal into the moat, or break it on the altar or the anvil |
+| `liberato` | Force the sarcophagus with the lever while carrying the seal |
+| `imprigionato` | Force it without the seal. The only death, announced by the writing in the forge |
+| `fuga` | Leave by the bridge carrying the seal |
+| `abbandono` | Leave by the bridge without it |
+
+## 5. User requirements
+
+| ID | Requirement |
+|---|---|
+| UR-001 | The player interacts in free Italian |
+| UR-002 | The world's behaviour is reproducible and verifiable |
+| UR-003 | A game can be saved and resumed at any time |
+| UR-004 | The game is playable in a browser with no account, key or installation |
+| UR-005 | The player chooses the interpreter, including a local one that sends no sentence over the network |
+| UR-006 | Mistakes are possible, but the only fatal one is announced in advance |
+| UR-007 | Movement is immediate and free of charge |
+| UR-008 | The player can measure and compare interpreters |
+| UR-009 | The game is comfortable by touch and by keyboard |
+| UR-010 | Author, licence, sources and changes are visible in the game |
+
+## 6. System requirements
+
+Verified by `npm test`. The test carries the same ID as the requirement.
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| SR-001 | The engine rejects commands that do not match the contract | UR-002 |
+| SR-002 | Confidence below 0.5 changes no state and asks to rephrase | UR-001, UR-006 |
+| SR-003 | Exits locked by a flag cannot be crossed | UR-002 |
+| SR-004 | The crypt requires a lit lantern | UR-002 |
+| SR-005 | Hidden items can be taken only after examining what conceals them | UR-002 |
+| SR-006 | `MOVE` accepts an adjacent room as target | UR-001 |
+| SR-007 | At least one complete path leads to an ending | UR-002 |
+| SR-008 | The same log always yields the same state | UR-002, UR-003 |
+| SR-009 | Names resolve regardless of article, case and accents | UR-001 |
+| SR-010 | The JSON Schema matches the engine enums | UR-002 |
+| SR-011 | Invalid output from the quick tier escalates to the next one | UR-001 |
+| SR-012 | Confidence below threshold escalates; the last tier is accepted anyway | UR-001 |
+| SR-012b | A sufficient quick tier does not escalate | UR-005 |
+| SR-013 | If every tier fails the result is `INVALID` | UR-002 |
+| SR-013b | `raw` comes from the orchestrator, never from the model | UR-002 |
+| SR-014 | Evaluation reports validity, per-field agreement, exact matches and escalations | UR-008 |
+| SR-015 | The golden set grows from play logs without synthetic entries or duplicates | UR-008 |
+| SR-016 | Player text is separated from the prompt by explicit delimiters | UR-002 |
+| SR-017 | The claude.ai adapter honours the tier and reports the error code | UR-005 |
+| SR-018 | The local model's output is constrained by the `Command` schema | UR-005 |
+| SR-019 | An empty or non-JSON local reply is an error handled by the cascade | UR-005 |
+| SR-020 | Oil burns while the lantern is lit; at zero the flame dies | UR-002 |
+| SR-021 | In the dark crypt the only possible action is to climb back | UR-006 |
+| SR-022 | Each concluding action leads to its own ending | UR-002 |
+| SR-023 | Three observed clues change the seneschal's behaviour | UR-002 |
+| SR-024 | Putting out the lantern stops consumption; the jar refills it | UR-006 |
+| SR-025 | Basic commands are resolved without an interpreter | UR-007 |
+| SR-025b | Ambiguous sentences, or sentences with an object, are not captured by the fast path | UR-001 |
+| SR-026 | The cascade uses the fast path, which can be disabled for measurements | UR-007, UR-008 |
+| SR-027 | The engraving on the seal needs a deliberate gesture and a flame | UR-002 |
+| SR-028 | `USE` tolerates swapped arguments | UR-001 |
+| SR-029 | An ambiguous concluding action hints instead of concluding | UR-006 |
+| SR-030 | The forge is reachable and holds the lever and the warning | UR-006 |
+| SR-031 | Forcing the sarcophagus with the seal frees the count | UR-002 |
+| SR-032 | Forcing it without the seal ends the game with death | UR-006 |
+| SR-033 | JSON surrounded by text is recovered without a second paid call | UR-005 |
+| SR-034 | Rules alone reach all six endings from Italian sentences | UR-001, UR-004 |
+| SR-035 | Rules cover clues, oil and dialogue | UR-001 |
+| SR-036 | A destructive gesture without a place never concludes the game; unrelated sentences are `INVALID` | UR-006 |
+| SR-037 | Rules solve at least 90% of the golden set | UR-001 |
+| SR-038 | The speed test drops the warm-up and measures only the active interpreter | UR-008 |
+| SR-039 | Reasoning is turned off on local models that have it | UR-005, UR-008 |
+| SR-040 | After an ending, further commands change nothing | UR-002 |
+| SR-041 | The epilogue depends on whether the player understood the pact | UR-002 |
+| SR-042 | Published schema, versions and changelogs match the code | UR-002, UR-010 |
+| SR-043 | Every requirement has a test, every test a requirement, every user requirement a trace | UR-002 |
+
+## 7. Interface requirements
+
+Verified in Chromium by `npm run test:e2e`, with stand-ins for Claude and for the local model.
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| UI-001 | The start screen shows banner, author and engine choice, and remembers the choice | UR-005, UR-010 |
+| UI-002 | Engines the host cannot run are disabled, with a link to the version that has them | UR-004, UR-005 |
+| UI-003 | If the chosen engine is missing or denied, the rules play the turn | UR-004 |
+| UI-004 | Exits in the last scene are links that move without an interpreter | UR-007, UR-009 |
+| UI-005 | A game survives a reload and can be saved to and loaded from a file; an invalid file changes nothing | UR-003 |
+| UI-006 | Starting over needs a second tap; undo removes one move | UR-003, UR-006 |
+| UI-007 | The speed test reports the active engine, keeps results for comparison and asks before spending Claude usage | UR-008 |
+| UI-008 | Downloaded models are flagged, attributed to the site that stores them, and can be deleted | UR-005 |
+| UI-009 | The menu shows both changelogs, the source link and the licence; the story changelog stays folded behind a spoiler warning | UR-010 |
+| UI-010 | On a phone nothing overflows and the keyboard closes after each command | UR-009 |
+
+## 8. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| The model invents objects or outcomes | Interpreters output intents only; the engine decides (SR-001, SR-005) |
+| Malformed JSON or values outside the enums | Validation before any transition (SR-001); recovery and escalation (SR-011, SR-033) |
+| A misread sentence ends the game | Confidence threshold (SR-002), hints and requests to rephrase (SR-029, SR-036), undo (UI-006) |
+| Swapped `USE` arguments | Automatic swap when the held item is in the complement (SR-028) |
+| Prompt injection from the player's sentence | Delimiters (SR-016), prompt rule 11, and an engine that accepts only the schema (SR-001) |
+| Greedy patterns capture ambiguous sentences | Whole-sentence match on a closed set (SR-025b) |
+| Player stranded without oil | Jar, lantern that can be put out, way back always open (SR-021, SR-024) |
+| Death feels arbitrary | Warning in the forge (SR-030), undo (UI-006) |
+| Lost game or incompatible save | Saves are logs rebuilt by replay (SR-008); file export (UI-005) |
+| Claude unavailable, refused or rate limited | Rules take over (UI-003) |
+| Unexpected cost for the player | Platform consent, quick tier first, one call per turn when it suffices (SR-012b, SR-033), confirmation before measurements (UI-007) |
+| Local model unavailable or too slow | WebGPU detection (UI-002), rules meanwhile (UI-003), speed test (UI-007) |
+| Model catalogue changes over time | Pinned WebLLM version; editable model identifier |
+| Local models fill the disk | Flagged and deletable from the menu (UI-008) |
+| Native dialogs blocked in embedded views | Two-tap confirmation inside the button (UI-006) |
+| Specification and tests drift apart | Automatic traceability check (SR-043) |
+
+## 9. Known limits
+
+- No local model and no live Claude call has been run in the development environment: both are covered only by stand-ins.
+- Golden set labels were written by Claude and are not reviewed by a person (`reviewed: false`). The rules were tuned on some of
+  them, so SR-037 is a regression guard, not a measure of accuracy on new sentences.
+- Putting out and lighting the lantern share the same `USE` command: "spegni la lanterna" on an unlit lantern lights it.

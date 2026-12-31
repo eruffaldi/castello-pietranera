@@ -1,5 +1,7 @@
 // App web: engine nel browser; interprete a regole ovunque, Claude su claude.ai, modello locale via WebLLM.
 import PROMPT from "../../prompt/nlu-prompt.md";
+import CHANGELOG_STORIA from "../../CHANGELOG-STORIA.md";
+import CHANGELOG_CODICE from "../../CHANGELOG-CODICE.md";
 import { ENGINE_VERSION, initialState, replay, step, validate } from "../engine.js";
 import { parseWithCascade, type Attempt, type LlmCall, type Tier } from "../nlu.js";
 import { claudeAiLlm, FATAL_CODES, type SampleFn } from "../parsers/claudeai.js";
@@ -176,13 +178,14 @@ $("dl").addEventListener("click", async () => {
 
 // ---- Scelta del parser: Claude su claude.ai oppure modello locale WebLLM ----
 import GOLDEN from "../../evals/golden.jsonl";
-import { WEBLLM_MODELS, webllmLlm } from "../parsers/webllm.js";
-import { loadEngine, webgpuAvailable } from "./webllm-loader.js";
+import { WEBLLM_MODELS, MODELLO_PREDEFINITO, webllmLlm, type MlcEngine, type UsoLocale } from "../parsers/webllm.js";
+import { eliminaDallaCache, loadEngine, modelliInCache, webgpuAvailable } from "./webllm-loader.js";
+import { giudizio, provaVelocita } from "../velocita.js";
 import { score, type GoldenCase, type Prediction } from "../evalcore.js";
 
 const PREF = "pietranera.parser";
 interface Pref { backend: "regole" | "claude" | "webllm"; tier: Tier; model: string; }
-let pref: Pref = { backend: window.claude ? "claude" : "regole", tier: "quick", model: WEBLLM_MODELS[0]!.id };
+let pref: Pref = { backend: window.claude ? "claude" : "regole", tier: "quick", model: MODELLO_PREDEFINITO };
 try { Object.assign(pref, JSON.parse(localStorage.getItem(PREF) ?? "{}") as Partial<Pref>); } catch { /* ignora */ }
 if (pref.backend === "claude" && !window.claude) pref.backend = "regole";
 const savePref = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch { /* ignora */ } };
@@ -204,9 +207,21 @@ function syncUi() {
   status.textContent = pref.backend === "webllm" && !localParser
     ? "Modello locale non ancora attivo: caricalo dal Menu. Intanto interpretano le regole." : "";
 }
-modelSel.replaceChildren(...WEBLLM_MODELS.map(m => new Option(`${m.label} (${m.size})`, m.id)));
-modelSel.value = WEBLLM_MODELS.some(m => m.id === pref.model) ? pref.model : "";
-modelSel.addEventListener("change", () => { modelId.value = modelSel.value; });
+let engineLocale: MlcEngine | null = null, modelloAttivo = "";
+const usi: UsoLocale[] = [];
+
+/** Elenco dei modelli, con quelli già scaricati in evidenza. */
+async function elencaModelli() {
+  const gia = await modelliInCache();
+  modelSel.replaceChildren(...WEBLLM_MODELS.map(m => new Option(`${m.label} (${gia.has(m.id) ? "già scaricato" : m.size})`, m.id)));
+  modelSel.value = WEBLLM_MODELS.some(m => m.id === modelId.value) ? modelId.value : "";
+  $("delmodel").hidden = !gia.has(modelId.value);
+  $("cacheinfo").textContent = `I modelli scaricati restano in questo browser, per il sito ${location.host || "locale"}.`;
+}
+modelId.value = pref.model;
+void elencaModelli();
+modelId.addEventListener("change", () => void elencaModelli());
+modelSel.addEventListener("change", () => { modelId.value = modelSel.value; void elencaModelli(); });
 for (const r of document.querySelectorAll<HTMLInputElement>('input[name="backend"]'))
   r.addEventListener("change", () => { pref.backend = r.value as Pref["backend"]; savePref(); syncUi(); });
 tierSel.addEventListener("change", () => { pref.tier = tierSel.value as Tier; savePref(); syncUi(); });
@@ -223,9 +238,13 @@ async function caricaModello() {
   btn.disabled = true; prog.hidden = false; whyLocal.textContent = "Avvio del download…";
   pref.model = modelId.value.trim(); pref.backend = "webllm"; savePref();
   try {
+    localParser = null; await engineLocale?.unload?.(); engineLocale = null;     // un solo modello alla volta in memoria
+    const inizio = performance.now();
     const engine = await loadEngine(pref.model, p => { prog.value = p.progress; whyLocal.textContent = p.text; if (!busy) status.textContent = `Scarico il modello: ${Math.round(p.progress * 100)}%. Intanto interpretano le regole.`; });
-    localParser = webllmLlm(engine);
-    whyLocal.textContent = "Modello attivo. I pesi restano nella cache del browser.";
+    engineLocale = engine; modelloAttivo = pref.model;
+    localParser = webllmLlm(engine, true, pref.model, u => usi.push(u));
+    whyLocal.textContent = `Modello attivo, pronto in ${((performance.now() - inizio) / 1000).toFixed(1).replace(".", ",")} s.`;
+    void elencaModelli();
     prog.hidden = true; syncUi();
   } catch (e) {
     prog.hidden = true;
@@ -273,6 +292,59 @@ $("diag").addEventListener("click", async ev => {
   } finally { btn.disabled = false; }
 });
 
+conConferma($<HTMLButtonElement>("delmodel"), "Confermi? Andrà riscaricato", () => true, async () => {
+  const id = modelId.value.trim();
+  if (id === modelloAttivo) { localParser = null; await engineLocale?.unload?.(); engineLocale = null; modelloAttivo = ""; }
+  await eliminaDallaCache(id);
+  whyLocal.textContent = "Modello eliminato da questo browser."; syncUi(); void elencaModelli();
+});
+
+// ---- Prova di velocità: l'ultimo risultato di ogni motore resta in tabella per il confronto ----
+const VEL = "pietranera.velocita";
+interface RigaVel { nome: string; ms: number; giuste: number; provate: number; lettura?: number; scrittura?: number; }
+let velocita: RigaVel[] = [];
+try { const v: unknown = JSON.parse(localStorage.getItem(VEL) ?? "[]"); if (Array.isArray(v)) velocita = v as RigaVel[]; } catch { /* ignora */ }
+const tempo = (ms: number) => ms < 10 ? "<0,01 s" : `${(ms / 1000).toFixed(ms < 1000 ? 2 : 1).replace(".", ",")} s`;
+function mostraVelocita() {
+  $("veltab").hidden = !velocita.length;
+  $("velrighe").replaceChildren(...[...velocita].sort((a, b) => a.ms - b.ms).map(r => {
+    const tr = document.createElement("tr");
+    tr.append(el("td", "", r.nome), el("td", "", tempo(r.ms)), el("td", "", `${r.giuste}/${r.provate}`),
+      el("td", "", r.scrittura ? `${Math.round(r.lettura ?? 0)} / ${Math.round(r.scrittura)}` : "–"));
+    return tr;
+  }));
+}
+async function misuraVelocita(btn: HTMLButtonElement) {
+  const out = $("velout");
+  btn.disabled = true; busy = true;
+  try {
+    if (pref.backend === "claude" && !claudeParser) await claudePronto;
+    const { llm, tiers } = active(), tier = tiers[0]!;
+    const nome = tier === "local" ? WEBLLM_MODELS.find(m => m.id === modelloAttivo)?.label.split(",")[0] ?? modelloAttivo
+      : tier === "regole" ? "Regole" : tier === "quick" ? "Claude leggero" : "Claude standard";
+    usi.length = 0;
+    // Claude tiene in memoria le risposte identiche: la riga di prova rende ogni misura una chiamata vera.
+    const prompt = tier === "quick" || tier === "default" ? `${PROMPT}\n<!-- prova ${Date.now()} -->` : PROMPT;
+    const e = await provaVelocita(llm, tier, prompt, (n, tot) => { out.textContent = `${nome}: frase ${n + 1} di ${tot}…`; });
+    if (!Number.isFinite(e.mediana)) throw new Error("nessuna risposta");
+    const media = (f: (u: UsoLocale) => number | undefined) => { const v = usi.slice(1).map(f).filter((x): x is number => !!x); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined; };
+    const riga: RigaVel = { nome, ms: e.mediana, giuste: e.giuste, provate: e.provate };
+    const lettura = media(u => u.extra?.prefill_tokens_per_s), scrittura = media(u => u.extra?.decode_tokens_per_s);
+    if (lettura && scrittura) { riga.lettura = lettura; riga.scrittura = scrittura; }
+    velocita = [...velocita.filter(r => r.nome !== nome), riga];
+    try { localStorage.setItem(VEL, JSON.stringify(velocita)); } catch { /* ignora */ }
+    out.textContent = `${nome}: ${tempo(e.mediana)} per frase, ${giudizio(e.mediana)}.${e.errori ? ` Errori: ${e.errori}.` : ""}`
+      + (pref.backend === "webllm" && tier !== "local" ? " Il modello locale non è attivo: ho misurato le regole." : "");
+    mostraVelocita();
+  } catch (e) {
+    const err = e as { message?: string };
+    out.textContent = `Prova non riuscita: ${err.message ?? "errore"}.`;
+  } finally { btn.disabled = false; busy = false; }
+}
+conConferma($<HTMLButtonElement>("runvel"), "Confermi? 6 richieste a Claude", () => pref.backend === "claude",
+  () => void misuraVelocita($<HTMLButtonElement>("runvel")));
+mostraVelocita();
+
 conConferma($<HTMLButtonElement>("runeval"), "Confermi? Consuma il tuo utilizzo",
   () => pref.backend === "claude",
   () => void eseguiValutazione($<HTMLButtonElement>("runeval")));
@@ -286,6 +358,26 @@ syncUi();
 try { const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null"); save = isSave(s) ? s : fresh(); } catch { save = fresh(); }
 render();
 $("ver").textContent = `codice ${ENGINE_VERSION} — storia ${STORY_VERSION}`;
+
+// ---- Changelog nel Menu: gli stessi file del repo, resi come testo (mai come HTML) ----
+function rendiChangelog(md: string, titolo: string): Node[] {
+  const nodi: Node[] = [el("h3", "", titolo)];
+  let ul: HTMLElement | null = null, li: HTMLElement | null = null;
+  for (const riga of md.slice(md.indexOf("\n## ")).split("\n")) {
+    const t = riga.replace(/[`*]/g, "").trim();
+    if (!t) continue;
+    if (riga.startsWith("## ")) { nodi.push(el("h4", "", t.slice(3).replace(/[[\]]/g, ""))); ul = li = null; }
+    else if (riga.startsWith("### ")) { nodi.push(el("h5", "", t.slice(4))); ul = li = null; }
+    else if (riga.startsWith("- ")) { if (!ul) nodi.push(ul = el("ul", "", "")); ul.append(li = el("li", "", t.slice(2))); }
+    else if (li) li.textContent += ` ${t}`;                      // riga di continuazione
+  }
+  return nodi;
+}
+$("changelog").addEventListener("toggle", () => {
+  if ($("chlog").childElementCount) return;
+  $("chlog").append(...rendiChangelog(CHANGELOG_CODICE, "Codice"));
+  $("chstoria").append(...rendiChangelog(CHANGELOG_STORIA, "Storia"));
+});
 
 // ---- Schermata iniziale: banner, autore, scelta del motore ----
 const motori = [...document.querySelectorAll<HTMLInputElement>('input[name="motore"]')];

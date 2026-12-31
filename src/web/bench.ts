@@ -2,7 +2,7 @@
 import PROMPT from "../../prompt/nlu-prompt.md";
 import GOLDEN from "../../evals/golden.jsonl";
 import { parseWithCascade, type LlmCall } from "../nlu.js";
-import { WEBLLM_MODELS, webllmLlm } from "../parsers/webllm.js";
+import { WEBLLM_MODELS, MODELLO_PREDEFINITO, webllmLlm } from "../parsers/webllm.js";
 import { loadEngine, webgpuAvailable } from "./webllm-loader.js";
 import { score, type GoldenCase, type Prediction } from "../evalcore.js";
 import type { Command } from "../types.js";
@@ -29,7 +29,7 @@ const llmFinto: LlmCall = async (_t, _s, raw) =>
 modelSel.replaceChildren(
   ...WEBLLM_MODELS.map(m => new Option(`${m.label} (${m.size})`, m.id)),
   new Option("prova a vuoto dell'interfaccia (nessun download)", FINTO));
-modelId.value = WEBLLM_MODELS[0]!.id;
+modelId.value = MODELLO_PREDEFINITO; modelSel.value = MODELLO_PREDEFINITO;
 modelSel.addEventListener("change", () => { modelId.value = modelSel.value; });
 
 function abilita(pronto: boolean) {
@@ -49,7 +49,7 @@ $("carica").addEventListener("click", async ev => {
   const inizio = performance.now();
   try {
     const engine = await loadEngine(modelId.value.trim(), p => { prog.value = p.progress; statoModello.textContent = p.text; });
-    llm = webllmLlm(engine, vincolo.checked);
+    llm = webllmLlm(engine, vincolo.checked, modelId.value.trim());
     statoModello.textContent = `Modello pronto in ${((performance.now() - inizio) / 1000).toFixed(1)} s. I pesi restano nella cache del browser.`;
     prog.hidden = true; abilita(true);
   } catch (e) {

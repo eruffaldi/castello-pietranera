@@ -1,14 +1,15 @@
 {
   "name": "castello-di-pietranera",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Avventura testuale ibrida: NLU via LLM, engine FSM deterministico",
   "scripts": {
     "build": "tsc",
-    "test": "tsc && node --test dist/tests/*.test.js",
+    "test": "rm -rf dist && tsc && node --test dist/tests/*.test.js",
     "play": "node dist/cli.js",
     "schema": "tsc && node dist/gen-schema.js",
     "eval": "node dist/eval.js",
-    "build:web": "node scripts/build-web.mjs"
+    "build:web": "node scripts/build-web.mjs",
+    "test:e2e": "node e2e/ui.mjs"
   },
   "license": "AGPL-3.0-only",
   "devDependencies": {

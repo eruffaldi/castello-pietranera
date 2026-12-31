@@ -1,7 +1,7 @@
 // Caricamento dinamico di WebLLM da CDN. Richiede WebGPU e il download dei pesi (non disponibile su claude.ai).
 import type { MlcEngine } from "../parsers/webllm.js";
 
-const CDN = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/+esm";
+const CDN = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js";
 export interface LoadProgress { text: string; progress: number; }
 
 export function webgpuAvailable(): boolean { return typeof navigator !== "undefined" && "gpu" in navigator; }
@@ -11,4 +11,29 @@ export async function loadEngine(model: string, onProgress: (p: LoadProgress) =>
     CreateMLCEngine(model: string, opts: { initProgressCallback: (r: LoadProgress) => void }): Promise<MlcEngine>;
   };
   return mod.CreateMLCEngine(model, { initProgressCallback: p => onProgress({ text: p.text, progress: p.progress ?? 0 }) });
+}
+
+// ---- Cache dei modelli: Cache API del browser, separata per origine (per esempio eruffaldi.github.io) ----
+const CACHE = ["webllm/model", "webllm/config", "webllm/wasm"];
+const riguarda = (url: string, id: string) => url.includes(`/${id}/`) || url.includes(`/${id.replace(/-MLC$/, "")}_`) || url.includes(`/${id.replace(/-MLC$/, "")}-`);
+
+/** Modelli i cui pesi sono, anche in parte, già in questo browser. Non carica la libreria. */
+export async function modelliInCache(): Promise<Set<string>> {
+  const trovati = new Set<string>();
+  try {
+    if (!(await caches.has(CACHE[0]!))) return trovati;
+    for (const r of await (await caches.open(CACHE[0]!)).keys()) {
+      const m = /\/mlc-ai\/([^/]+)\/.*params_shard/.exec(r.url);
+      if (m) trovati.add(m[1]!);
+    }
+  } catch { /* cache non disponibile in questa vista */ }
+  return trovati;
+}
+
+export async function eliminaDallaCache(id: string): Promise<void> {
+  for (const nome of CACHE) {
+    if (!(await caches.has(nome))) continue;
+    const c = await caches.open(nome);
+    for (const r of await c.keys()) if (riguarda(r.url, id)) await c.delete(r);
+  }
 }

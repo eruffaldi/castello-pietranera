@@ -54,6 +54,20 @@ select,#modelid{font:inherit;font-size:.9rem;background:var(--parch2);color:var(
 .file{display:inline-block}
 progress{flex-basis:100%;width:100%;height:.5rem}
 #evalout{font:.72rem/1.5 var(--mono);white-space:pre-wrap;background:var(--parch2);border:1px solid var(--rule);padding:.6rem;margin:.5rem 0 0;max-height:40vh;overflow:auto}
+#velout{margin:.4rem 0;font-size:.95rem;line-height:1.4}
+#velout:empty{display:none}
+#veltab{overflow-x:auto}
+#veltab table{border-collapse:collapse;width:100%;font-size:.88rem;line-height:1.35;font-variant-numeric:tabular-nums}
+#veltab th,#veltab td{text-align:left;padding:.3rem .5rem .3rem 0;border-bottom:1px solid var(--rule);vertical-align:bottom}
+#veltab th{color:var(--ink2);font-weight:600}
+#changelog{border-top:1px solid var(--rule);margin-top:1rem;padding-top:.6rem;font-size:.95rem;line-height:1.45}
+#changelog summary{font-weight:600;color:var(--rubric);cursor:pointer}
+#spoiler{margin-top:1rem}
+#changelog h3{font:400 1.15rem var(--display);margin:1rem 0 0}
+#changelog h4{font-size:1rem;margin:.8rem 0 .1rem}
+#changelog h5{font-size:.92rem;font-weight:400;font-style:italic;color:var(--ink2);margin:.3rem 0 0}
+#changelog ul{margin:.1rem 0;padding-left:1.1rem}
+#changelog li{overflow-wrap:anywhere}
 #close{margin-top:1.1rem}
 [disabled]{opacity:.5}
 #intro{display:none}
@@ -83,7 +97,7 @@ body.intro #intro{display:block;color:#E8D6B8;max-width:44rem;margin:0 auto;padd
 <fieldset><legend>Chi interpreta le tue frasi?</legend>
 <label class="motore"><input type="radio" name="motore" value="regole"><span>Regole</span><small>Subito pronto, gratuito, capisce frasi semplici.</small></label>
 <label class="motore"><input type="radio" name="motore" value="claude"><span>Claude</span><small id="nota-claude">Capisce frasi libere. Consuma il tuo utilizzo di Claude; ti verrà chiesto il permesso.</small></label>
-<label class="motore"><input type="radio" name="motore" value="webllm"><span>Modello locale</span><small id="nota-webllm">Gira nel tuo browser. Da scaricare una volta, da 0,4 GB in su.</small></label>
+<label class="motore"><input type="radio" name="motore" value="webllm"><span>Modello locale</span><small id="nota-webllm">Gira nel tuo browser. Da scaricare una volta: circa 0,5 GB.</small></label>
 </fieldset>
 <button type="button" id="gioca">Gioca</button>
 <p class="link" id="link-claude" hidden><a href="https://claude.ai/artifact/UDZMSkidpgaXafz3ci53ow" target="_blank" rel="noopener">Gioca la versione con Claude</a> su claude.ai</p>
@@ -123,15 +137,25 @@ body.intro #intro{display:block;color:#E8D6B8;max-width:44rem;margin:0 auto;padd
 <select id="model"></select>
 <input id="modelid" aria-label="Identificativo del modello" spellcheck="false">
 <button type="button" id="loadmodel">Scarica e attiva</button>
+<button type="button" id="delmodel" hidden>Elimina</button>
 <p class="why" id="why-webllm"></p>
 <progress id="prog" value="0" max="1" hidden></progress>
+<p class="hint" id="cacheinfo"></p>
 </div>
 </fieldset>
-<fieldset><legend>Misura</legend>
+<fieldset><legend>Velocità</legend>
+<p class="hint">Sei frasi al motore attivo: tempo di risposta e quante ne capisce. Per confrontare, cambia motore e ripeti.</p>
+<button type="button" id="runvel">Prova velocità</button>
+<p id="velout" role="status"></p>
+<div id="veltab" hidden><table><thead><tr><th>Motore</th><th>Per frase</th><th>Giuste</th><th>Token/s letti / scritti</th></tr></thead><tbody id="velrighe"></tbody></table></div>
+</fieldset>
+<fieldset><legend>Precisione</legend>
 <p class="hint">Esegue il golden set con il parser attivo e confronta i comandi prodotti.</p>
 <button type="button" id="runeval">Valuta parser</button>
 <pre id="evalout" hidden></pre>
 </fieldset>
+<details id="changelog"><summary>Changelog</summary><div id="chlog"></div>
+<details id="spoiler"><summary>Storia: contiene spoiler su indizi e finali</summary><div id="chstoria"></div></details></details>
 <button type="button" id="close">Chiudi</button>
 </dialog>
 <script>/*APP*/</script>
