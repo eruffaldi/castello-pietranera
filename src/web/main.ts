@@ -9,10 +9,11 @@ import { claudeAiLlm, FATAL_CODES, type SampleFn } from "../parsers/claudeai.js"
 import { ROOMS, STORY_VERSION } from "../world.js";
 import { linkCommand } from "../fastparse.js";
 import { parseRegole, regoleLlm } from "../parsers/regole.js";
+import { leggi, riassunto, sigilla, type Save } from "../salvataggio.js";
 import type { Command, GameState } from "../types.js";
 
 interface Meta { tier: Tier | null; attempts: Attempt[]; }
-interface Save { format: "pietranera-save"; schema: 1; engineVersion: string; log: Command[]; meta?: (Meta | null)[]; }
+type Partita = Save<Meta | null>;
 interface Downloads { save(r: { filename: string; data: string }): Promise<unknown>; }
 declare global { interface Window { claude?: { use(name: string): Promise<unknown> } } }
 
@@ -21,7 +22,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const log = $("log"), form = $<HTMLFormElement>("form"), input = $<HTMLInputElement>("cmd"), status = $("status");
 const showJson = $<HTMLInputElement>("showjson");
 
-let save: Save;
+let save: Partita;
 let claudeParser: LlmCall | null = null;
 let sampleNs: SampleFn | null = null;
 let localParser: LlmCall | null = null;
@@ -29,14 +30,19 @@ let downloads: Downloads | null = null;
 let busy = false;
 const touchDevice = window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
-function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* storage non disponibile */ } }
-function fresh(): Save {
+/** Salvataggio automatico: a ogni mossa, in questo browser. */
+function persist() {
+  sigilla(save);
+  try { localStorage.setItem(KEY, JSON.stringify(save)); $("autosave").textContent = `Salvata in automatico: ${quando(save.salvata)}.`; }
+  catch { $("autosave").textContent = "Questo browser non permette il salvataggio automatico: usa Scarica salvataggio."; }
+}
+const quando = (iso?: string): string => {
+  const d = new Date(iso ?? "");
+  return Number.isNaN(d.getTime()) ? "data sconosciuta" : d.toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+};
+function fresh(): Partita {
   const look: Command = { action: "LOOK", target: null, direction: null, parameters: {}, confidence: 1, raw: "(inizio partita)" };
   return { format: "pietranera-save", schema: 1, engineVersion: ENGINE_VERSION, log: [look], meta: [null] };
-}
-function isSave(x: unknown): x is Save {
-  const s = x as Save;
-  return !!s && s.format === "pietranera-save" && Array.isArray(s.log) && s.log.every(c => validate(c) === null);
 }
 
 function el(tag: string, cls: string, text: string) { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; }
@@ -170,23 +176,25 @@ $("load").addEventListener("change", async e => {
   const f = (e.target as HTMLInputElement).files?.[0];
   if (!f) return;
   try {
-    const s: unknown = JSON.parse(await f.text());
-    if (!isSave(s)) throw new Error();
-    save = s; save.meta ??= s.log.map(() => null); persist(); render(); status.textContent = "Partita caricata.";
+    const l = leggi<Meta | null>(await f.text());
+    if (!("save" in l)) throw new Error();
+    save = l.save; save.meta ??= save.log.map(() => null); persist(); render();
+    status.textContent = l.stato === "valida" ? "Partita caricata." : "Partita caricata, ma viene da una versione diversa: alcune mosse ora vanno in un altro modo.";
   } catch { status.textContent = "Il file non è un salvataggio di Pietranera valido."; }
   (e.target as HTMLInputElement).value = "";
 });
-$("dl").addEventListener("click", async () => {
+async function scarica(filename: string, data: string) {
   if (!downloads) {                                              // pagina normale: download diretto dal browser
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(save, null, 2)], { type: "application/json" }));
-    a.download = `pietranera-partita-t${replay(save.log).turn}.json`;
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    a.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+    a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     return;
   }
-  try { await downloads.save({ filename: `pietranera-partita-t${replay(save.log).turn}.json`, data: JSON.stringify(save, null, 2) }); }
+  try { await downloads.save({ filename, data }); }
   catch (e) { const code = (e as { code?: string }).code; if (code !== "declined") status.textContent = `Salvataggio non riuscito (${code ?? "errore"}).`; }
-});
+}
+$("dl").addEventListener("click", () => void scarica(`pietranera-partita-t${replay(save.log).turn}.json`, JSON.stringify(save, null, 2)));
 
 
 // ---- Scelta del parser: Claude su claude.ai oppure modello locale WebLLM ----
@@ -398,7 +406,12 @@ if (!window.claude) whyClaude.textContent = "Disponibile solo dentro claude.ai."
 syncUi();
 
 // Avvio
-try { const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null"); save = isSave(s) ? s : fresh(); } catch { save = fresh(); }
+let testoSalvato: string | null = null;
+try { testoSalvato = localStorage.getItem(KEY); } catch { $("autosave").textContent = "Questo browser non permette il salvataggio automatico: usa Scarica salvataggio."; }
+const ripresa = leggi<Meta | null>(testoSalvato);
+save = "save" in ripresa ? ripresa.save : fresh();
+save.meta ??= save.log.map(() => null);
+if (save.salvata) $("autosave").textContent = `Salvata in automatico: ${quando(save.salvata)}.`;
 render();
 $("ver").textContent = `codice ${ENGINE_VERSION} — storia ${STORY_VERSION}`;
 
@@ -435,14 +448,25 @@ if (window.claude) disattiva("webllm", "nota-webllm", "Disponibile nella version
 else if (!webgpuAvailable()) disattiva("webllm", "nota-webllm", "Questo browser non ha WebGPU, che serve al modello.");
 $("link-claude").hidden = !!window.claude;
 $("link-pages").hidden = !window.claude;
-if (save.log.length > 1) $("gioca").textContent = "Continua la partita";
-$("gioca").addEventListener("click", () => {
+if (save.log.length > 1) {
+  $("gioca").textContent = replay(save.log).ended ? "Rivedi il finale" : "Continua la partita";
+  $("ripresa").hidden = false; $("ricomincia").hidden = false;
+  $("ripresa").textContent = `Partita salvata: ${riassunto(save)}${save.salvata ? `, ${quando(save.salvata)}` : ""}.`
+    + (ripresa.stato === "cambiata" ? " Un aggiornamento del gioco ha cambiato l'esito di alcune mosse: puoi riprendere da qui o ricominciare." : "");
+} else if (ripresa.stato === "illeggibile") {
+  $("ripresa").hidden = false; $("vecchia").hidden = false;
+  $("ripresa").textContent = "La partita salvata non è più leggibile con questa versione. Puoi scaricarne una copia prima di iniziarne una nuova.";
+  $("vecchia").addEventListener("click", () => void scarica("pietranera-partita-vecchia.json", testoSalvato ?? ""));
+}
+conConferma($<HTMLButtonElement>("ricomincia"), "Confermi? La partita salvata va persa", () => true, () => { save = fresh(); persist(); entra(); });
+$("gioca").addEventListener("click", () => entra());
+function entra() {
   pref.backend = motori.find(m => m.checked)!.value as Pref["backend"]; savePref();
   document.body.classList.remove("intro");
   render(); syncUi();
   if (!touchDevice) input.focus();
   if (pref.backend === "webllm" && !localParser) void caricaModello();
-});
+}
 
 // Claude e download si attivano separatamente: l'attesa di uno non deve bloccare l'altro.
 const claudePronto: Promise<void> = (async () => {

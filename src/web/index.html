@@ -88,6 +88,12 @@ body.intro #intro{display:block;color:#E8D6B8;max-width:44rem;margin:0 auto;padd
 #intro .motore:has(:disabled){cursor:default;color:#8C7682}
 #intro .motore input{accent-color:#FFBE5C}
 #intro #gioca{display:block;width:100%;margin:1rem 0 1.1rem;padding:.6rem;font-size:1.2rem;background:#FFBE5C;color:#0B0A10;border-color:#FFBE5C}
+#intro #gioca{margin-bottom:.7rem}
+#intro #ripresa{margin:1rem 0 0}
+#intro .row button{color:#FFBE5C;border-color:#4E3B55}
+#intro .row button:hover{background:#221B2E;color:#FFBE5C}
+#intro .beta{color:#BA9686;font-size:.95rem;margin:.9rem 0 1.1rem}
+#intro .beta b{color:#E8D6B8}
 #intro a{color:#FFBE5C}
 #intro .link{font-size:.98rem;margin:0 0 .4rem}
 </style></head><body class="intro">
@@ -101,7 +107,10 @@ body.intro #intro{display:block;color:#E8D6B8;max-width:44rem;margin:0 auto;padd
 <label class="motore"><input type="radio" name="motore" value="claude"><span>Claude</span><small id="nota-claude">Capisce frasi libere. Consuma il tuo utilizzo di Claude; ti verrà chiesto il permesso.</small></label>
 <label class="motore"><input type="radio" name="motore" value="webllm"><span>Modello locale</span><small id="nota-webllm">Gira nel tuo browser. Da scaricare una volta: circa 0,5 GB.</small></label>
 </fieldset>
+<p id="ripresa" role="status" hidden></p>
 <button type="button" id="gioca">Gioca</button>
+<div class="row"><button type="button" id="ricomincia" hidden>Nuova partita</button><button type="button" id="vecchia" hidden>Scarica la vecchia partita</button></div>
+<p class="beta"><b>Versione beta.</b> La partita si salva da sola in questo browser, ma un aggiornamento del gioco potrebbe renderla inutilizzabile.</p>
 <p class="link" id="link-claude" hidden><a href="https://claude.ai/artifact/UDZMSkidpgaXafz3ci53ow" target="_blank" rel="noopener">Gioca la versione con Claude</a> su claude.ai</p>
 <p class="link" id="link-pages" hidden><a href="https://eruffaldi.github.io/castello-pietranera/" target="_blank" rel="noopener">Versione su GitHub Pages</a>, per il modello locale</p>
 <p class="link"><a href="https://github.com/eruffaldi/castello-pietranera" target="_blank" rel="noopener">Sorgenti su GitHub</a>, licenza AGPL-3.0</p>
@@ -124,6 +133,8 @@ body.intro #intro{display:block;color:#E8D6B8;max-width:44rem;margin:0 auto;padd
 <button type="button" id="dl" hidden>Scarica salvataggio</button>
 <label class="file"><button type="button" id="loadbtn">Carica salvataggio</button><input type="file" id="load" accept=".json,application/json"></label>
 </div>
+<p class="hint" id="autosave"></p>
+<p class="hint">Versione beta: un aggiornamento del gioco potrebbe rendere inutilizzabile la partita salvata.</p>
 <label><input type="checkbox" id="showjson"> Mostra i comandi interpretati</label>
 </fieldset>
 <fieldset><legend>Parser</legend>

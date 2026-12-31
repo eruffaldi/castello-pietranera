@@ -2,6 +2,15 @@
 Engine, parser, app e strumenti. Formato: Keep a Changelog. SemVer: MAJOR cambia il contratto JSON o lo schema del salvataggio.
 I contenuti del gioco hanno un flusso separato in CHANGELOG-STORIA.md.
 
+## [0.14.0] — 2026-12-31
+### Aggiunto
+- Salvataggio automatico visibile: il Menu dice quando è avvenuto l'ultimo e avvisa se il browser non lo permette.
+- Ripresa dalla schermata iniziale, con turno, stanza e data della partita, e pulsante "Nuova partita" con conferma.
+- Avviso di versione beta: un aggiornamento può rendere inutilizzabile la partita salvata.
+- Ogni salvataggio contiene un'impronta dello stato: se un aggiornamento cambia l'esito delle mosse il gioco lo segnala.
+  Una partita non più leggibile si può scaricare prima di ricominciare; prima andava persa in silenzio.
+- SR-046, SR-047, UI-012. Totale 50 test unitari e 12 prove dell'interfaccia.
+
 ## [0.13.1] — 2026-12-31
 ### Corretto
 - Modello locale bloccato sulla prima frase su telefono. Riceveva a ogni frase tutto il prompt pensato per Claude: ora usa

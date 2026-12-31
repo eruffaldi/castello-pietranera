@@ -192,6 +192,25 @@ await check("UI-011 a stuck local model never blocks: progress is visible, the t
   assert.match(await scene(page), /^Cortile/);
 });
 
+await check("UI-012 the start screen offers to resume or restart, states the beta limits and reports saves changed by an update", async () => {
+  const page = await open();
+  assert.match(await page.innerText("#intro"), /Versione beta.*aggiornamento/s); assert.ok(await page.isHidden("#ricomincia"));
+  await start(page); await say(page, "nord"); await say(page, "ovest");
+  await page.click("#menu"); assert.match(await page.textContent("#autosave"), /Salvata in automatico: \d/);
+  const reload = () => page.reload({ waitUntil: "domcontentloaded" });
+  const edit = f => page.evaluate(`(() => { const k = "pietranera.save", s = JSON.parse(localStorage.getItem(k)); (${f})(s); localStorage.setItem(k, JSON.stringify(s)); })()`);
+  await reload(); assert.match(await page.textContent("#ripresa"), /turno 3, Cappella/);
+  await edit("s => { s.impronta = 'x'; }"); await reload();
+  assert.match(await page.textContent("#ripresa"), /ha cambiato/); await start(page); assert.match(await scene(page), /^Cappella/);
+  await reload(); await page.click("#ricomincia"); assert.ok(await page.isVisible("#intro"));
+  await page.click("#ricomincia"); assert.match(await scene(page), /^Ponte levatoio/);
+  await edit("s => { s.log = [{ action: 'FLY' }]; }"); await reload();
+  assert.match(await page.textContent("#ripresa"), /non è più leggibile/);
+  const [copy] = await Promise.all([page.waitForEvent("download"), page.click("#vecchia")]);
+  assert.match(readFileSync(await copy.path(), "utf8"), /FLY/);
+  await start(page); assert.match(await scene(page), /^Ponte levatoio/); assert.deepEqual(page.errors, []);
+});
+
 await browser.close(); server.close();
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

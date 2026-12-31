@@ -36,7 +36,8 @@ Local models use `prompt/nlu-local.md` and a four-field reply (`action`, `target
 
 `GameState` (schema 2) holds room, item locations, flags, dialogue counters, visited rooms, turn, oil and ending.
 A save (schema 1) contains the list of commands plus code and story versions, never the state: the state is rebuilt by replay.
-Undo removes the last command. A story change may therefore alter the outcome of an old save.
+Undo removes the last command. The web app saves after every move in the browser storage of the site.
+The game is in beta: an update may alter or break an old save. The fingerprint detects the former, validation the latter.
 
 ## 4. World
 
@@ -124,6 +125,8 @@ Verified by `npm test`. The test carries the same ID as the requirement.
 | SR-043 | Every requirement has a test, every test a requirement, every user requirement a trace | UR-002 |
 | SR-044 | Local models get short instructions and a minimal reply, mapped to the `Command` contract | UR-005, UR-009 |
 | SR-045 | A slow interpreter is stopped at a time limit or on request | UR-005, UR-009 |
+| SR-046 | Every save carries versions, date and a fingerprint of the resulting state | UR-003 |
+| SR-047 | A save that an update changed or broke is detected and reported | UR-003 |
 
 ## 7. Interface requirements
 
@@ -142,6 +145,7 @@ Verified in Chromium by `npm run test:e2e`, with stand-ins for Claude and for th
 | UI-009 | The menu shows both changelogs, the source link and the licence; the story changelog stays folded behind a spoiler warning | UR-010 |
 | UI-010 | On a phone nothing overflows and the keyboard closes after each command | UR-009 |
 | UI-011 | A slow or stuck local model never blocks: elapsed time is visible, the speed test can be stopped, the rules take the turn | UR-005, UR-009 |
+| UI-012 | Games are saved after every move; the start screen offers to resume or restart, states that updates may invalidate saves (beta) and reports it when it happens | UR-003, UR-010 |
 
 ## 8. Risks and mitigations
 
@@ -155,7 +159,7 @@ Verified in Chromium by `npm run test:e2e`, with stand-ins for Claude and for th
 | Greedy patterns capture ambiguous sentences | Whole-sentence match on a closed set (SR-025b) |
 | Player stranded without oil | Jar, lantern that can be put out, way back always open (SR-021, SR-024) |
 | Death feels arbitrary | Warning in the forge (SR-030), undo (UI-006) |
-| Lost game or incompatible save | Saves are logs rebuilt by replay (SR-008); file export (UI-005) |
+| Lost game or incompatible save | Saves are logs rebuilt by replay (SR-008); fingerprint (SR-047) and notice (UI-012); file export (UI-005) |
 | Claude unavailable, refused or rate limited | Rules take over (UI-003) |
 | Unexpected cost for the player | Platform consent, quick tier first, one call per turn when it suffices (SR-012b, SR-033), confirmation before measurements (UI-007) |
 | Local model unavailable or too slow | WebGPU detection (UI-002), trial sentence when loading, short instructions (SR-044), time limits (SR-045, UI-011), speed test (UI-007) |
